@@ -1,3 +1,6 @@
+import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261020-pdf-static-v13";
+import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261020-pdf-static-v13";
+
 const appUrl = new URL(import.meta.url);
 const assetVersion = appUrl.searchParams.get("v") || "dev";
 const moduleQuery = assetVersion === "dev" ? "" : `?v=${encodeURIComponent(assetVersion)}`;
@@ -30,9 +33,6 @@ const documentReaderState = {
   resizeTimer: 0,
   layoutSignature: ""
 };
-let pdfEnginePromise;
-let pageFlipEnginePromise;
-
 const supportedLanguages = ["fr", "ht", "en"];
 const publicHomeUrl = "https://titotizzy.github.io/sant-karl-leveque/";
 
@@ -615,23 +615,14 @@ function bindFilters() {
 }
 
 function loadPdfEngine() {
-  if (pdfEnginePromise) return pdfEnginePromise;
   const base = document.body.dataset.base || "";
-  const libraryUrl = new URL(`${base}assets/vendor/pdfjs/pdf.min.mjs?v=${encodeURIComponent(assetVersion)}`, document.baseURI).href;
   const workerUrl = new URL(`${base}assets/vendor/pdfjs/pdf.worker.min.mjs?v=${encodeURIComponent(assetVersion)}`, document.baseURI).href;
-  pdfEnginePromise = import(libraryUrl).then((pdfjs) => {
-    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-    return pdfjs;
-  });
-  return pdfEnginePromise;
+  pdfjsEngine.GlobalWorkerOptions.workerSrc = workerUrl;
+  return Promise.resolve(pdfjsEngine);
 }
 
 function loadPageFlipEngine() {
-  if (pageFlipEnginePromise) return pageFlipEnginePromise;
-  const base = document.body.dataset.base || "";
-  const libraryUrl = new URL(`${base}assets/vendor/page-flip/page-flip.module.js?v=${encodeURIComponent(assetVersion)}`, document.baseURI).href;
-  pageFlipEnginePromise = import(libraryUrl);
-  return pageFlipEnginePromise;
+  return Promise.resolve({ PageFlip });
 }
 
 function resetBookReader(dialog) {
