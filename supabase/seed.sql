@@ -1,7 +1,7 @@
--- Create the first auth user in Supabase Dashboard, then run this statement
--- with that user's UUID. Never place a password or service-role key here.
+-- Après avoir créé le premier compte dans Authentication > Users, exécuter
+-- cette requête avec son UUID. Ne jamais placer de mot de passe ni de clé ici.
 --
 -- update public.profiles
--- set role = 'super_admin', is_active = true, full_name = 'Nom du responsable'
--- where id = '00000000-0000-0000-0000-000000000000';
-
+--    set role = 'superadmin', is_active = true,
+--        username = 'identifiant', full_name = 'Nom complet'
+--  where id = '00000000-0000-0000-0000-000000000000';

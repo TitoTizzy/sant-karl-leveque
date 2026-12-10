@@ -1,6 +1,6 @@
 # Sant Karl Lévêque - Site institutionnel
 
-Site institutionnel trilingue de SANT KARL LÉVÊQUE (SKL), avec front-end public statique et premier socle d’administration Supabase.
+Site institutionnel trilingue de SANT KARL LÉVÊQUE (SKL) : front-end public statique, API serverless Node.js sur Vercel, Supabase et back office sur `/admin`. Le plan de modernisation est dans `docs/PLAN-MODERNISATION.md`.
 
 ## Structure
 
@@ -16,17 +16,21 @@ Site institutionnel trilingue de SANT KARL LÉVÊQUE (SKL), avec front-end publi
 - `scripts/` : optimisation des images, pré-rendu HTML et validation automatique.
 - `.github/workflows/frontend-quality.yml` : contrôle automatique du front-end à chaque push et pull request.
 - `docs/wcag-2.2-audit.md` : audit d’accessibilité front-end et contrôles réalisés.
-- `admin/` : interface d’administration séparée, accessible uniquement sur l’hôte administratif.
-- `supabase/` : migrations PostgreSQL, politiques RLS et Edge Functions.
-- `docs/backend-supabase.md` : installation, sécurité et amorçage du backend.
+- `admin/` : back office, servi sur `/admin` du domaine public.
+- `api/` : fonctions serverless Vercel (Node.js) ; `api/_lib/` contient les modules partagés, non exposés.
+- `supabase/` : schéma PostgreSQL, verrouillage RLS et fonctions du code PIN.
+- `vercel.json` : en-têtes de sécurité, redirections et cache.
+- `docs/backend-supabase.md` : architecture, sécurité, variables d’environnement et installation.
+- `docs/PLAN-MODERNISATION.md` : décisions validées et phases de livraison.
 
 ## Développement local
 
 ```bash
-npm run start
+npm install
+npm run dev
 ```
 
-Le site est ensuite accessible sur l’adresse indiquée par le serveur. Les langues sont partageables avec `?lang=fr`, `?lang=ht` ou `?lang=en`.
+Le site, le back office (`/admin/`) et l’API (`/api/*`) sont servis sur http://localhost:3000, comme sur Vercel. Les clés se placent dans un fichier `.env` (modèle : `.env.example`). Les langues sont partageables avec `?lang=fr`, `?lang=ht` ou `?lang=en`.
 
 ## Construction et contrôles
 
@@ -44,6 +48,6 @@ npm run optimize:images
 
 ## Déploiement
 
-Le site public demeure statique pendant la mise en place progressive du backend. Il inclut `robots.txt`, `sitemap.xml`, une page `404.html`, un manifeste PWA léger, un service worker, une page hors connexion et un contrôle continu GitHub Actions. L’URL canonique configurée est `https://titotizzy.github.io/sant-karl-leveque/`.
+Le site est déployé sur **Vercel** (projet relié à ce dépôt GitHub ; chaque pull request reçoit un aperçu). Il inclut `robots.txt`, `sitemap.xml`, une page `404.html`, un manifeste PWA, un service worker, une page hors connexion et un contrôle continu GitHub Actions.
 
-Le site institutionnel public et l’administration restent sur deux hôtes distincts. Le logo et le nom de SKL renvoient toujours vers l’accueil public. L’accès `admin.santkarlleveque.com` n’est ajouté à aucune page publique. L’activation de `santkarlleveque.com` nécessite d’abord la création de ses enregistrements DNS ; jusque-là, GitHub Pages demeure l’URL publique de référence.
+Tant que `santkarlleveque.com` n’est pas acheté et branché sur Vercel (phase 8 du plan), l’adresse canonique reste `https://titotizzy.github.io/sant-karl-leveque/` et GitHub Pages reste en ligne. Le back office n’est lié depuis aucune page publique et n’est pas indexé.

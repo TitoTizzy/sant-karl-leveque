@@ -1,57 +1,92 @@
-import { access, readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+// Contrôle du socle backend (Vercel + API Node.js + Supabase).
+import { access, readFile, readdir } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const errors = [];
-const requiredFiles = [
-  "admin/index.html",
-  "admin/css/admin.css",
-  "admin/js/admin.js",
-  "admin/js/host-guard.js",
-  "admin/js/config.js",
-  "supabase/config.toml",
-  "supabase/migrations/202610140001_initial_backend.sql",
-  "supabase/functions/admin-users/index.ts",
-  "supabase/functions/_shared/cors.ts",
-  "docs/backend-supabase.md"
-];
+const read = (file) => readFile(resolve(root, file), "utf8");
 
+const requiredFiles = [
+  "vercel.json",
+  ".env.example",
+  "api/health.js",
+  "api/_lib/http.js",
+  "api/_lib/supabase.js",
+  "api/_lib/admin-pin.js",
+  "api/_lib/permissions.js",
+  "api/_lib/rate-limit.js",
+  "api/_lib/activity.js",
+  "admin/index.html",
+  "supabase/config.toml",
+  "supabase/migrations/202612100001_plateforme.sql",
+  "docs/backend-supabase.md",
+  "docs/PLAN-MODERNISATION.md"
+];
 for (const file of requiredFiles) {
   try { await access(resolve(root, file)); } catch { errors.push(`Backend: fichier absent ${file}`); }
 }
 
-const migration = await readFile(resolve(root, "supabase/migrations/202610140001_initial_backend.sql"), "utf8");
-const edgeFunction = await readFile(resolve(root, "supabase/functions/admin-users/index.ts"), "utf8");
-const adminJs = await readFile(resolve(root, "admin/js/admin.js"), "utf8");
-const hostGuard = await readFile(resolve(root, "admin/js/host-guard.js"), "utf8");
-const adminConfig = await readFile(resolve(root, "admin/js/config.js"), "utf8");
-const adminHtml = await readFile(resolve(root, "admin/index.html"), "utf8");
+// 1. Syntaxe de chaque fichier de l'API
+async function listJs(dir) {
+  const entries = await readdir(resolve(root, dir), { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...await listJs(path));
+    else if (entry.name.endsWith(".js")) files.push(path);
+  }
+  return files;
+}
+const apiFiles = await listJs("api");
+for (const file of apiFiles) {
+  try { execFileSync(process.execPath, ["--check", resolve(root, file)], { stdio: "pipe" }); }
+  catch (error) { errors.push(`API: syntaxe invalide dans ${file}\n${error.stderr}`); }
+}
 
+// 2. Schéma : chaque table verrouillée (RLS + aucun droit anon / authenticated)
+const migration = await read("supabase/migrations/202612100001_plateforme.sql");
 const tables = [
-  "profiles", "media_assets", "media_translations", "content_items", "content_translations",
-  "documents", "team_members", "team_member_translations", "organization_positions",
-  "organization_position_translations", "partners", "partner_translations", "site_settings",
-  "content_versions", "audit_logs"
+  "profiles", "access_changes", "activity_logs", "api_rate_limits",
+  "media_assets", "media_translations", "content_items", "content_translations",
+  "documents", "events", "event_translations", "team_members", "team_member_translations",
+  "organization_positions", "organization_position_translations", "content_versions", "site_settings"
 ];
+const lockBlock = migration.slice(migration.indexOf("foreach t in array"));
 for (const table of tables) {
-  if (!migration.includes(`create table public.${table}`)) errors.push(`Backend: table absente ${table}`);
-  if (!migration.includes(`alter table public.${table} enable row level security`)) errors.push(`Backend: RLS absente sur ${table}`);
+  if (!migration.includes(`create table public.${table} (`)) errors.push(`Backend: table absente ${table}`);
+  if (!lockBlock.includes(`'${table}'`)) errors.push(`Backend: table ${table} absente du verrouillage RLS`);
 }
+for (const required of ["enable row level security", "revoke all on public.%I from public, anon, authenticated", "extensions.crypt(", "access_changes", "char_length(btrim(reason)) between 10 and 1000"]) {
+  if (!migration.includes(required)) errors.push(`Backend: élément de sécurité absent du schéma (${required})`);
+}
+if (/\bpartners\b|trivia|\bmembers\b/i.test(migration.replace(/--.*$/gm, ""))) errors.push("Backend: le schéma contient un module exclu du plan (partenaires, trivia ou membres)");
 
-for (const forbidden of ["SUPABASE_SERVICE_ROLE_KEY", "service_role"]) {
-  if (`${adminJs}\n${adminConfig}\n${adminHtml}`.includes(forbidden)) errors.push(`Backend: secret serveur référencé côté navigateur (${forbidden})`);
+// 3. Aucun secret serveur côté navigateur
+const browserFiles = ["admin/index.html", "admin/js/admin.js", "admin/js/config.js", "js/app.js", "service-worker.js"];
+for (const file of browserFiles) {
+  const content = await read(file);
+  for (const forbidden of ["SUPABASE_SERVICE_ROLE_KEY", "service_role", "ADMIN_PIN_COOKIE_SECRET"]) {
+    if (content.includes(forbidden)) errors.push(`Backend: secret serveur référencé côté navigateur (${forbidden} dans ${file})`);
+  }
+  if (/eyJ[A-Za-z0-9_-]{20,}/.test(content)) errors.push(`Backend: une clé semble être commitée dans ${file}`);
 }
-if (!edgeFunction.includes('caller.role !== "super_admin"')) errors.push("Backend: contrôle super_admin absent de l’Edge Function");
-if (!edgeFunction.includes("inviteUserByEmail")) errors.push("Backend: invitation administrateur absente");
-if (!migration.includes("enable_signup = false") && !((await readFile(resolve(root, "supabase/config.toml"), "utf8")).includes("enable_signup = false"))) errors.push("Backend: inscriptions publiques non désactivées");
+const envExample = await read(".env.example");
+if (/=\s*(eyJ|sk_live|sk_test)/.test(envExample)) errors.push("Backend: .env.example contient une vraie valeur");
+
+// 4. Back office sur /admin du domaine public : plus de garde d'hôte, page non indexable
+const adminHtml = await read("admin/index.html");
+if (adminHtml.includes("host-guard")) errors.push("Backend: host-guard est encore chargé par le back office");
 if (!adminHtml.includes('meta name="robots" content="noindex, nofollow, noarchive"')) errors.push("Backend: page admin indexable");
-if (!hostGuard.includes('"admin.santkarlleveque.com"') || !hostGuard.includes("window.location.replace")) errors.push("Backend: protection de l’hôte public absente");
-if (/eyJ[A-Za-z0-9_-]{20,}/.test(adminConfig)) errors.push("Backend: une clé semble être commitée dans config.js");
+const vercel = JSON.parse(await read("vercel.json"));
+if (!vercel.redirects?.some((rule) => rule.source === "/admin" && rule.destination === "/admin/")) errors.push("Backend: redirection /admin → /admin/ absente de vercel.json");
+const csp = vercel.headers?.find((rule) => rule.source === "/(.*)")?.headers.find((h) => h.key === "Content-Security-Policy")?.value || "";
+if (!csp.includes("frame-ancestors 'none'") || !csp.includes("object-src 'none'")) errors.push("Backend: Content-Security-Policy incomplète");
+if (!(await read("supabase/config.toml")).includes("enable_signup = false")) errors.push("Backend: inscriptions publiques non désactivées");
 
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);
 }
 
-console.log(`Validation backend réussie: ${tables.length} tables protégées par RLS, Auth et gestion des administrateurs contrôlées.`);
-
+console.log(`Validation backend réussie: ${apiFiles.length} fichiers d’API, ${tables.length} tables verrouillées par RLS, aucun secret côté navigateur.`);
