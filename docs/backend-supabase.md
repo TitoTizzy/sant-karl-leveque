@@ -1,99 +1,56 @@
-# Backend Supabase de SKL
+# Backend SKL : Vercel + API Node.js + Supabase
 
-Ce dossier décrit le premier socle du backend éditorial et administratif. Le site public reste statique tant que la migration de ses contenus vers Supabase n’est pas engagée.
+Architecture reprise d'En Avant (voir `docs/PLAN-MODERNISATION.md`).
 
-## Fonctions livrées dans la phase 1
+- **Site public** : fichiers statiques (HTML/CSS/JS vanilla) servis par Vercel.
+- **API** : fonctions serverless Node.js dans `api/`. Les fichiers et dossiers préfixés par `_` (`api/_lib/…`) ne sont pas exposés.
+- **Base de données et fichiers** : Supabase (PostgreSQL + Storage).
+- **Back office** : `santkarlleveque.com/admin`, sur le même domaine que le site.
 
-- authentification Supabase par courriel et mot de passe ;
-- rôles `super_admin`, `admin`, `editor`, `publisher` et `viewer` ;
-- politiques Row Level Security sur toutes les tables publiques ;
-- invitation, changement de rôle, suspension et suppression des comptes via une Edge Function ;
-- journal d’audit des opérations sur les administrateurs ;
-- schéma trilingue pour les contenus, documents, médias, équipe, organigramme et partenaires ;
-- buckets publics avec écriture réservée aux rôles autorisés ;
-- interface d’administration responsive sous `admin/` ;
-- protection empêchant l’administration de fonctionner sur le domaine GitHub Pages public.
+## Sécurité
 
-## 1. Créer le projet Supabase
+- Le navigateur n'accède **jamais** directement aux tables : toutes les opérations passent par l'API, qui utilise la clé `service_role` côté serveur et applique les permissions du back office.
+- Toutes les tables ont la Row Level Security activée et aucun droit pour les rôles `anon` et `authenticated`.
+- Connexion au back office : identifiant + mot de passe (Supabase Auth), puis **code PIN** (4 à 8 chiffres, haché avec bcrypt). Le PIN est mémorisé 15 minutes dans un cookie signé `HttpOnly`.
+- Les inscriptions publiques sont désactivées : seuls le super admin et les personnes ayant la permission « Utilisateurs et permissions » créent des comptes.
+- Chaque changement d'accès exige un motif (10 caractères minimum) et est conservé dans `access_changes`.
+- Les tentatives de connexion et de PIN sont limitées (`skl_take_rate_limit`).
 
-Créer un projet Supabase pour SKL et conserver les secrets dans le gestionnaire de secrets approprié. Ne jamais ajouter la clé `service_role` au dépôt, à `admin/js/config.js` ou à un fichier servi au navigateur.
+## Variables d'environnement (Vercel)
 
-## 2. Appliquer la migration
+Voir `.env.example`. À définir dans Vercel → Settings → Environment Variables :
 
-Avec la CLI Supabase installée et le projet lié :
+| Variable | Où la trouver |
+|---|---|
+| `SUPABASE_URL` | Supabase → Project Settings → API → Project URL |
+| `SUPABASE_ANON_KEY` | Supabase → Project Settings → API → clé `anon` / publishable |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API → clé `service_role` / secret (**ne jamais la partager**) |
+| `ADMIN_PIN_COOKIE_SECRET` | chaîne aléatoire d'au moins 32 caractères |
+| `SITE_URL` | adresse publique du site, sans barre finale |
 
-```bash
-supabase link --project-ref VOTRE_REFERENCE
-supabase db push
-```
+## Installation du schéma
 
-La migration `supabase/migrations/202610140001_initial_backend.sql` crée les tables, fonctions, triggers, buckets et politiques RLS.
+1. Supabase → SQL Editor → coller le contenu de `supabase/migrations/202612100001_plateforme.sql` → Run.
+2. Authentication → Sign In / Providers : désactiver « Allow new users to sign up ».
+3. Authentication → Users → Add user : créer le premier compte (courriel + mot de passe).
+4. SQL Editor : exécuter la requête de `supabase/seed.sql` avec l'UUID de ce compte pour en faire le super admin.
 
-## 3. Configurer Auth
+Vérification : `https://<adresse-du-site>/api/health` doit répondre `"ok": true`.
 
-Dans Supabase Dashboard :
-
-1. désactiver les inscriptions publiques ;
-2. définir `https://admin.santkarlleveque.com/` comme Site URL ;
-3. ajouter l’URL locale utilisée en développement aux Redirect URLs ;
-4. personnaliser le modèle de courriel d’invitation avec l’identité SKL ;
-5. activer MFA pour les comptes à privilèges dès que les utilisateurs sont inscrits.
-
-## 4. Créer le premier super administrateur
-
-Créer manuellement le premier utilisateur dans Authentication > Users. Récupérer son UUID, puis exécuter dans SQL Editor :
-
-```sql
-update public.profiles
-set role = 'super_admin', is_active = true, full_name = 'Nom du responsable'
-where id = 'UUID_DU_COMPTE';
-```
-
-Cette opération d’amorçage est la seule création manuelle. Les comptes suivants sont invités depuis l’interface d’administration.
-
-## 5. Déployer l’Edge Function
+## Développement local
 
 ```bash
-supabase functions deploy admin-users
-supabase secrets set ADMIN_SITE_URL=https://admin.santkarlleveque.com
+npm install
+cp .env.example .env   # puis remplir les valeurs
+npm run dev            # http://localhost:3000 — site, /admin/ et /api/* comme sur Vercel
 ```
 
-Les variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY` sont fournies automatiquement aux Edge Functions hébergées par Supabase. La fonction vérifie la session et le rôle `super_admin` avant toute opération privilégiée.
+## Contrôles
 
-## 6. Connecter l’interface
-
-Renseigner uniquement les valeurs publiques dans `admin/js/config.js` :
-
-```js
-window.SKL_ADMIN_CONFIG = Object.freeze({
-  supabaseUrl: "https://REFERENCE.supabase.co",
-  supabasePublishableKey: "VOTRE_CLE_PUBLIQUE",
-  publicSiteUrl: "https://santkarlleveque.com",
-  adminSiteUrl: "https://admin.santkarlleveque.com"
-});
+```bash
+npm run build
 ```
 
-La clé publique peut être utilisée dans un navigateur puisque les autorisations réelles sont imposées par RLS. La clé `service_role` ne doit jamais y apparaître.
+Vérifie la syntaxe, le pré-rendu, les traductions, les liens, les PDF, la syntaxe de l'API, le verrouillage RLS de chaque table et l'absence de secret côté navigateur.
 
-## 7. Déployer l’administration
-
-L’administration doit être publiée séparément sur `admin.santkarlleveque.com`. Le dossier `admin/` ne constitue pas une route de connexion du site public : lorsqu’il est ouvert depuis GitHub Pages, il renvoie vers l’accueil public.
-
-Configurer les en-têtes recommandés sur l’hébergeur de l’administration :
-
-```text
-Content-Security-Policy: default-src 'self'; script-src 'self' https://unpkg.com https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co; img-src 'self' data: https://*.supabase.co; style-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
-Referrer-Policy: strict-origin-when-cross-origin
-X-Content-Type-Options: nosniff
-Permissions-Policy: camera=(), microphone=(), geolocation=()
-```
-
-## Étapes suivantes
-
-1. brancher les modules Actualités et Centre de documentation ;
-2. ajouter la médiathèque Supabase Storage ;
-3. migrer l’équipe, l’organigramme, les partenaires et les textes institutionnels ;
-4. créer le workflow brouillon, révision, programmation et publication ;
-5. connecter progressivement le site public aux contenus publiés ;
-6. ajouter l’historique détaillé des versions et les tests d’intégration Supabase.
-
+Sur Vercel, aucune construction n'est nécessaire (`vercel-build`) : les pages pré-rendues sont versionnées dans le dépôt.

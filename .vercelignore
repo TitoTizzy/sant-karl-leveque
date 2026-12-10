@@ -1,0 +1,8 @@
+.github
+docs
+scripts
+supabase
+node_modules
+*.md
+.env*
+!.env.example

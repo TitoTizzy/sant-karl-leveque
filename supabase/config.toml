@@ -17,18 +17,14 @@ port = 54323
 
 [auth]
 enabled = true
-site_url = "http://localhost:5500/admin/"
+site_url = "http://localhost:3000/admin/"
 additional_redirect_urls = [
-  "http://127.0.0.1:5500/admin/",
-  "http://localhost:5500/admin/",
-  "https://admin.santkarlleveque.com/"
+  "http://127.0.0.1:3000/admin/",
+  "http://localhost:3000/admin/",
+  "https://santkarlleveque.com/admin/"
 ]
 enable_signup = false
 
 [storage]
 enabled = true
-file_size_limit = "25MiB"
-
-[functions.admin-users]
-verify_jwt = true
-
+file_size_limit = "50MiB"
