@@ -1,8 +1,8 @@
 // Service worker du back office : permet l'installation comme application.
 // Les pages et fichiers du back office sont toujours chargés du réseau en priorité ;
 // les appels à l'API ne sont jamais mis en cache.
-const CACHE = 'skl-admin-v2';
-const SHELL = ['./', './css/admin.css?v=2', './js/admin.js?v=2', './manifest.webmanifest', '../assets/skl-logo-160.webp'];
+const CACHE = 'skl-admin-v3';
+const SHELL = ['./', './css/admin.css?v=3', './js/admin.js?v=3', './manifest.webmanifest', '../assets/skl-logo-160.webp'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
