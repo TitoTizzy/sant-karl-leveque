@@ -43,7 +43,10 @@ export async function handleError(res, error, fallback = 'Erreur interne du serv
       });
     } catch { /* journal indisponible */ }
   }
-  json(res, status, { error: status >= 500 ? fallback : error.message });
+  const payload = { error: status >= 500 ? fallback : error.message };
+  // Codes lisibles par l'interface (PIN à saisir, mot de passe à choisir…), jamais de détail technique.
+  if (status < 500 && typeof error?.code === 'string' && /^[a-z_]+$/.test(error.code)) payload.code = error.code;
+  json(res, status, payload);
 }
 
 /* ----- Anti-abus best effort -----

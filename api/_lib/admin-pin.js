@@ -1,5 +1,6 @@
 // Cookie signé prouvant que le PIN du back office a été saisi récemment (15 minutes, renouvelable).
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { parseCookies } from './session.js';
 
 const COOKIE_NAME = 'skl_admin_pin';
 const MAX_AGE_SECONDS = 15 * 60;
@@ -14,16 +15,6 @@ function secret() {
 
 function sign(payload) {
   return createHmac('sha256', secret()).update(payload).digest('base64url');
-}
-
-function parseCookies(req) {
-  return String(req.headers.cookie || '')
-    .split(';')
-    .map((part) => part.trim().split('='))
-    .reduce((cookies, [name, ...rest]) => {
-      if (name) cookies[name] = rest.join('=');
-      return cookies;
-    }, {});
 }
 
 function secureAttribute(req) {
