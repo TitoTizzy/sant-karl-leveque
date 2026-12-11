@@ -42,9 +42,11 @@ function h(tag, attrs = {}, ...children) {
   return node;
 }
 
-const formatDate = (value) => (value
-  ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE }).format(new Date(value))
-  : '—');
+const formatDate = (value) => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE }).format(date);
+};
 
 // ----------------------------------------------------------------------------
 // Appels à l'API
@@ -184,7 +186,7 @@ async function signedOut(message = '') {
 }
 
 async function logout() {
-  if (state.dirty && !confirm('Des modifications ne sont pas enregistrées. Se déconnecter quand même ?')) return;
+  if (state.dirty && !await ask('Des modifications ne sont pas enregistrées. Se déconnecter quand même ?', 'Se déconnecter')) return;
   state.dirty = false;
   try { await request('/api/auth/logout', { method: 'POST' }); } catch { /* déjà déconnecté */ }
   await signedOut('Vous êtes déconnecté.');
@@ -283,11 +285,12 @@ const MODULES = [
   { id: 'accueil', label: 'Accueil', ready: true },
   { id: 'statistiques', label: 'Statistiques', phase: 7, permission: 'voir_statistiques' },
   { group: 'Contenus' },
-  { id: 'actualites', label: 'Actualités', phase: 3, permission: 'gerer_actualites' },
-  { id: 'evenements', label: 'Événements', phase: 3, permission: 'gerer_evenements' },
-  { id: 'galerie', label: 'Galerie et médias', phase: 3, permission: 'gerer_galerie' },
-  { id: 'publications', label: 'Publications', phase: 3, permission: 'gerer_publications' },
-  { id: 'equipe', label: 'Équipe et organigramme', phase: 3, permission: 'gerer_equipe' },
+  { id: 'actualites', label: 'Actualités', ready: true, permission: 'gerer_actualites', content: true },
+  { id: 'evenements', label: 'Événements', ready: true, permission: 'gerer_evenements', content: true },
+  { id: 'publications', label: 'Publications', ready: true, permission: 'gerer_publications', content: true },
+  { id: 'galerie', label: 'Galerie et médias', ready: true, permission: 'gerer_galerie', content: true },
+  { id: 'equipe', label: 'Équipe', ready: true, permission: 'gerer_equipe', content: true },
+  { id: 'organigramme', label: 'Organigramme', ready: true, permission: 'gerer_equipe', content: true },
   { group: 'Relations' },
   { id: 'newsletter', label: 'Newsletter', phase: 5, permission: 'gerer_newsletter' },
   { id: 'dons', label: 'Dons', phase: 6, permission: 'voir_dons' },
@@ -327,27 +330,56 @@ function startApp() {
   showScreen('app');
   renderNav();
   const wanted = location.hash.slice(1);
-  const target = MODULES.find((m) => m.id === wanted && m.ready && can(m.permission)) ? wanted : 'accueil';
-  renderView(target);
+  renderView(routeAllowed(wanted) ? wanted : 'accueil');
 }
 
-function renderView(id, { keepDirty = false } = {}) {
-  if ($('[data-dialog]').open) closeDialog();
-  if (!keepDirty && state.dirty && state.view !== id && !confirm('Des modifications ne sont pas enregistrées. Quitter cette page ?')) {
+/** « actualites » ou « actualites/<id> » : le module doit exister, être prêt et autorisé. */
+function routeAllowed(route) {
+  const [moduleId] = String(route || '').split('/');
+  return MODULES.some((m) => m.id === moduleId && m.ready && can(m.permission));
+}
+
+let contentModule = null;
+const loadContent = () => (contentModule ||= import('./contenus.js?v=5'));
+
+/** Outils partagés avec les modules chargés à la demande. */
+const ctx = {
+  h, api, toast, ask: (...args) => ask(...args), pageHead, state, formatDate,
+  switchInput: (...args) => switchInput(...args), openDialog: (...args) => openDialog(...args), closeDialog: () => closeDialog(),
+};
+
+async function renderView(id, { keepDirty = false } = {}) {
+  if (!keepDirty && state.dirty && state.view !== id && !await ask('Des modifications ne sont pas enregistrées. Quitter cette page ?', 'Quitter sans enregistrer')) {
     history.replaceState(null, '', `#${state.view}`);
     return;
   }
+  if ($('[data-dialog]').open) closeDialog();
   if (!keepDirty) state.dirty = false;
   state.view = id;
   if (location.hash.slice(1) !== id) history.replaceState(null, '', `#${id}`);
+  const [moduleId, recordId] = id.split('/');
   $$('[data-view]', $('[data-nav]')).forEach((a) => {
-    if (a.dataset.view === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (a.dataset.view === moduleId) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   setMenu(false);
   const container = $('main [data-view]');
   container.replaceChildren();
-  const views = { accueil: viewHome, utilisateurs: viewUsers, compte: viewAccount };
-  (views[id] || viewHome)(container);
+  const module = MODULES.find((m) => m.id === moduleId);
+  if (module?.content) {
+    container.append(h('p', { class: 'muted', role: 'status', text: 'Chargement…' }));
+    try {
+      const content = await loadContent();
+      container.replaceChildren();
+      if (moduleId === 'galerie') await content.viewGallery(container, ctx);
+      else if (recordId) await content.viewEditor(container, ctx, moduleId, recordId);
+      else await content.viewList(container, ctx, moduleId);
+    } catch (error) {
+      container.replaceChildren(h('p', { class: 'notice red', role: 'alert', text: error.message || 'Module indisponible.' }));
+    }
+  } else {
+    const views = { accueil: viewHome, utilisateurs: viewUsers, compte: viewAccount };
+    (views[moduleId] || viewHome)(container);
+  }
   $('#main').focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -476,7 +508,7 @@ async function viewUsers(container) {
   }
 
   async function select(id) {
-    if (state.dirty && id !== selectedId && !confirm('Des modifications ne sont pas enregistrées. Changer de personne ?')) return;
+    if (state.dirty && id !== selectedId && !await ask('Des modifications ne sont pas enregistrées. Changer de personne ?', 'Changer sans enregistrer')) return;
     state.dirty = false;
     selectedId = id;
     renderList();
@@ -500,8 +532,8 @@ async function viewUsers(container) {
 
     const back = h('button', {
       type: 'button', class: 'ghost small back-to-list',
-      onclick: () => {
-        if (state.dirty && !confirm('Des modifications ne sont pas enregistrées. Revenir à la liste ?')) return;
+      onclick: async () => {
+        if (state.dirty && !await ask('Des modifications ne sont pas enregistrées. Revenir à la liste ?', 'Revenir sans enregistrer')) return;
         state.dirty = false; selectedId = null; renderList(); renderEmpty();
       },
     }, '← Toute l’équipe');
@@ -562,7 +594,7 @@ async function viewUsers(container) {
       if (motive.length < 10) { error.textContent = 'Indiquez le motif du changement (10 caractères minimum).'; reason.focus(); return; }
       const permissions = $$('input[name="perm"]', form).filter((i) => i.checked).map((i) => i.value);
       const isActive = $('input[name="is_active"]', form).checked;
-      if (!isActive && person.is_active && !confirm(`Suspendre le compte de ${person.full_name || person.email} ? La personne ne pourra plus se connecter.`)) return;
+      if (!isActive && person.is_active && !await ask(`Suspendre le compte de ${person.full_name || person.email} ? La personne ne pourra plus se connecter.`, 'Suspendre le compte', true)) return;
       await withBusy(form, async () => {
         try {
           await api('/api/admin/users', { method: 'POST', body: { action: 'access', id: person.id, version: person.version, permissions, is_active: isActive, reason: motive } });
@@ -594,7 +626,7 @@ async function viewUsers(container) {
       const motive = reason.value.trim();
       if (motive.length < 10) { error.textContent = 'Indiquez d’abord le motif (10 caractères minimum).'; reason.focus(); return; }
       if (state.dirty) { error.textContent = 'Enregistrez ou annulez d’abord les changements de permissions.'; return; }
-      if (!confirm(question)) return;
+      if (!await ask(question, 'Confirmer', true)) return;
       error.textContent = '';
       try {
         const result = await api('/api/admin/users', { method: 'POST', body: { action, id: person.id, reason: motive } });
@@ -643,6 +675,31 @@ function openDialog(...content) {
   return dialog;
 }
 const closeDialog = () => $('[data-dialog]').close();
+
+/** Confirmation dans la page (pas de fenêtre native du navigateur). Résout true ou false. */
+function ask(question, confirmLabel = 'Confirmer', danger = false) {
+  return new Promise((resolve) => {
+    const dialog = $('[data-dialog]');
+    const wasOpen = dialog.open;
+    const previous = $('[data-dialog-body]', dialog).firstChild;
+    let answered = false;
+    const done = (value) => {
+      if (answered) return;
+      answered = true;
+      dialog.removeEventListener('close', onClose);
+      if (wasOpen && previous) { $('[data-dialog-body]', dialog).replaceChildren(previous); } else { dialog.close(); }
+      resolve(value);
+    };
+    const onClose = () => done(false);
+    const yes = h('button', { type: 'button', class: danger ? 'danger' : 'primary', onclick: () => done(true) }, confirmLabel);
+    const no = h('button', { type: 'button', class: 'ghost', onclick: () => done(false) }, 'Annuler');
+    $('[data-dialog-body]', dialog).replaceChildren(h('div', { class: 'dialog-inner' },
+      h('h2', { id: 'dialog-title', text: 'Confirmation' }), h('p', { text: question }), h('div', { class: 'button-row' }, yes, no)));
+    dialog.addEventListener('close', onClose);
+    if (!dialog.open) dialog.showModal();
+    setTimeout(() => no.focus(), 30);
+  });
+}
 
 function showTemporaryPassword(person, password) {
   const code = h('code', { text: password });
@@ -770,8 +827,7 @@ function bindShell() {
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') setMenu(false); });
   window.addEventListener('hashchange', () => {
     const id = location.hash.slice(1);
-    const module = MODULES.find((m) => m.id === id && m.ready && can(m.permission));
-    if (module && state.me && !state.locked && id !== state.view) renderView(id);
+    if (routeAllowed(id) && state.me && !state.locked && id !== state.view) renderView(id);
   });
   window.addEventListener('beforeunload', (event) => { if (state.dirty) { event.preventDefault(); event.returnValue = ''; } });
 }
