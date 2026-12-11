@@ -14,7 +14,7 @@
     "start": "node scripts/dev-server.mjs",
     "dev": "node scripts/dev-server.mjs",
     "dev:vercel": "vercel dev",
-    "vercel-build": "node -e \"console.log('Site statique deja pre-rendu dans le depot : rien a construire.')\""
+    "vercel-build": "node scripts/vercel-output.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0"

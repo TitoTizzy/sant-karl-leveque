@@ -1,8 +1,9 @@
-.github
-docs
-scripts
-supabase
-node_modules
-*.md
-.env*
-!.env.example
+# Chemins ancrés à la racine (/…) : un motif nu comme « docs » exclurait aussi assets/docs/.
+/.github
+/docs
+/supabase
+/node_modules
+/public
+/*.md
+/.env*
+!/.env.example
