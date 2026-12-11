@@ -1,401 +1,792 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+// =========================================================================
+// SANT KARL LÉVÊQUE — Back office (JavaScript vanilla, aucune dépendance)
+// Session : jeton d'accès en mémoire + cookie HttpOnly de renouvellement (côté serveur).
+// PIN : cookie HttpOnly de 15 minutes, prolongé par l'activité.
+// =========================================================================
 
-const config = window.SKL_ADMIN_CONFIG ?? {};
-const allowedDevelopmentHosts = new Set(["localhost", "127.0.0.1", ""]);
-const isPublicGitHubHost = location.hostname.endsWith("github.io");
+const IDLE_LIMIT_MS = 15 * 60 * 1000;   // PIN redemandé après 15 minutes sans activité
+const TOUCH_EVERY_MS = 4 * 60 * 1000;   // prolongation du PIN pendant l'activité
+const TIME_ZONE = 'America/Port-au-Prince';
 
-if (isPublicGitHubHost) {
-  location.replace(config.publicSiteUrl || "../index.html");
-}
-
-const selectors = {
-  setup: document.querySelector("[data-setup-screen]"),
-  auth: document.querySelector("[data-auth-screen]"),
-  app: document.querySelector("[data-admin-app]"),
-  loginForm: document.querySelector("[data-login-form]"),
-  loginMessage: document.querySelector("[data-login-message]"),
-  loginSubmit: document.querySelector("[data-login-submit]"),
-  inviteDialog: document.querySelector("[data-invite-dialog]"),
-  inviteForm: document.querySelector("[data-invite-form]"),
-  inviteMessage: document.querySelector("[data-invite-message]"),
-  usersBody: document.querySelector("[data-users-body]"),
-  userResults: document.querySelector("[data-user-results]"),
-  userSearch: document.querySelector("[data-user-search]"),
-  toastRegion: document.querySelector("[data-toast-region]")
+const state = {
+  token: null,
+  expiresAt: 0,
+  refreshTimer: null,
+  me: null,
+  lastActivity: Date.now(),
+  lastTouch: Date.now(),
+  locked: false,
+  view: null,
+  dirty: false,
 };
 
-const roleLabels = {
-  super_admin: "Super administrateur",
-  admin: "Administrateur",
-  editor: "Éditeur",
-  publisher: "Responsable de publication",
-  viewer: "Lecteur"
-};
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-let supabase;
-let currentProfile = null;
-let administrators = [];
-
-function refreshIcons() {
-  if (window.lucide) window.lucide.createIcons({ attrs: { "stroke-width": 1.8 } });
-}
-
-function setScreen(screen) {
-  selectors.setup.hidden = screen !== "setup";
-  selectors.auth.hidden = screen !== "auth";
-  selectors.app.hidden = screen !== "app";
-  requestAnimationFrame(refreshIcons);
-}
-
-function setPending(button, pending, pendingLabel = "Traitement...") {
-  if (!button) return;
-  if (!button.dataset.defaultLabel) button.dataset.defaultLabel = button.querySelector("span")?.textContent ?? button.textContent;
-  button.disabled = pending;
-  const label = button.querySelector("span");
-  if (label) label.textContent = pending ? pendingLabel : button.dataset.defaultLabel;
-}
-
-function showMessage(element, message = "", success = false) {
-  element.textContent = message;
-  element.classList.toggle("is-success", success);
-}
-
-function toast(message, type = "success") {
-  const element = document.createElement("div");
-  element.className = `toast${type === "error" ? " error" : ""}`;
-  element.textContent = message;
-  selectors.toastRegion.append(element);
-  window.setTimeout(() => element.remove(), 4500);
-}
-
-function initials(name = "") {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "SK";
-}
-
-function formatDate(value) {
-  if (!value) return "Jamais";
-  return new Intl.DateTimeFormat("fr-HT", { dateStyle: "medium" }).format(new Date(value));
-}
-
-async function invokeAdmin(action, payload = {}) {
-  const { data, error } = await supabase.functions.invoke("admin-users", { body: { action, ...payload } });
-  if (error) {
-    let message = error.message;
-    try {
-      const context = await error.context?.json();
-      if (context?.error) message = context.error;
-    } catch {}
-    throw new Error(message || "L’opération a échoué.");
+/** Construit un élément sans jamais interpréter de HTML venant des données. */
+function h(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (value === false || value === null || value === undefined) continue;
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2), value);
+    else if (key === 'dataset') Object.assign(node.dataset, value);
+    else if (value === true) node.setAttribute(key, '');
+    else node.setAttribute(key, String(value));
   }
-  if (data?.error) throw new Error(data.error);
-  return data;
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
 }
 
-async function loadProfile(user) {
-  const { data, error } = await supabase.from("profiles").select("id, email, full_name, role, is_active").eq("id", user.id).single();
-  if (error || !data) throw new Error("Votre profil administratif n’est pas configuré.");
-  if (!data.is_active) throw new Error("Ce compte administratif est suspendu.");
-  currentProfile = data;
-  document.querySelector("[data-user-name]").textContent = data.full_name || user.email;
-  document.querySelector("[data-user-email]").textContent = user.email;
-  document.querySelector("[data-user-role]").textContent = roleLabels[data.role] ?? data.role;
-  document.querySelector("[data-user-initials]").textContent = initials(data.full_name);
-  const adminLink = document.querySelector('[data-view-link="administrators"]');
-  const inviteButton = document.querySelector("[data-open-invite]");
-  const canManageAdmins = data.role === "super_admin";
-  adminLink.hidden = !canManageAdmins;
-  inviteButton.hidden = !canManageAdmins;
-  return data;
+const formatDate = (value) => (value
+  ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE }).format(new Date(value))
+  : '—');
+
+// ----------------------------------------------------------------------------
+// Appels à l'API
+// ----------------------------------------------------------------------------
+class ApiError extends Error {
+  constructor(message, status, code) { super(message); this.status = status; this.code = code; }
 }
 
-async function initializeSession() {
-  if (!config.supabaseUrl || !config.supabasePublishableKey) {
-    setScreen("setup");
-    return;
-  }
-  const isExpectedHost = location.hostname === "admin.santkarlleveque.com" || allowedDevelopmentHosts.has(location.hostname);
-  if (!isExpectedHost) {
-    location.replace(config.publicSiteUrl || "../index.html");
-    return;
-  }
-  supabase = createClient(config.supabaseUrl, config.supabasePublishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-  });
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) {
-    setScreen("auth");
-    return;
-  }
+async function request(path, { method = 'GET', body, auth = true } = {}) {
+  const headers = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (auth && state.token) headers.Authorization = `Bearer ${state.token}`;
+  let response;
   try {
-    await loadProfile(session.user);
-    setScreen("app");
-    await loadAdministrators();
+    response = await fetch(path, {
+      method, headers, credentials: 'same-origin', cache: 'no-store',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError('Connexion impossible. Vérifiez votre accès à Internet.', 0, 'network');
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(payload.error || 'Une erreur est survenue.', response.status, payload.code);
+  return payload;
+}
+
+/** Appel authentifié : renouvelle la session si besoin et réagit au PIN expiré. */
+async function api(path, options = {}) {
+  if (!state.token || Date.now() / 1000 > state.expiresAt - 30) await refreshSession();
+  try {
+    return await request(path, options);
   } catch (error) {
-    await supabase.auth.signOut();
-    setScreen("auth");
-    showMessage(selectors.loginMessage, error.message);
+    if (error.status === 401 && error.code === 'pin_required') { lock(); }
+    else if (error.status === 401) { await signedOut('Votre session a expiré. Reconnectez-vous.'); }
+    else if (error.code === 'password_change_required') { showScreen('password'); }
+    throw error;
   }
 }
 
-async function loadAdministrators() {
-  if (currentProfile?.role !== "super_admin") return;
-  selectors.userResults.textContent = "Chargement des comptes...";
-  try {
-    const data = await invokeAdmin("list");
-    administrators = data.users ?? [];
-    document.querySelector("[data-admin-count]").textContent = administrators.filter((user) => user.is_active).length;
-    renderAdministrators();
-  } catch (error) {
-    selectors.usersBody.replaceChildren(createEmptyRow(error.message));
-    selectors.userResults.textContent = "Impossible de charger les comptes.";
-  }
+function applySession(session) {
+  state.token = session.access_token;
+  state.expiresAt = Number(session.expires_at) || Math.floor(Date.now() / 1000) + 3600;
+  clearTimeout(state.refreshTimer);
+  const delay = Math.max(30, state.expiresAt - Math.floor(Date.now() / 1000) - 120) * 1000;
+  state.refreshTimer = setTimeout(() => refreshSession().catch(() => {}), delay);
 }
 
-function createEmptyRow(message) {
-  const row = document.createElement("tr");
-  const cell = document.createElement("td");
-  cell.colSpan = 5;
-  cell.className = "empty-state";
-  cell.textContent = message;
-  row.append(cell);
-  return row;
+async function refreshSession() {
+  const payload = await request('/api/auth/refresh', { method: 'POST', auth: false });
+  applySession(payload.session);
 }
 
-function createPersonCell(user) {
-  const cell = document.createElement("td");
-  const wrapper = document.createElement("div");
-  wrapper.className = "person-cell";
-  const avatar = document.createElement("span");
-  avatar.className = "avatar";
-  avatar.textContent = initials(user.full_name);
-  const copy = document.createElement("div");
-  const name = document.createElement("strong");
-  name.textContent = user.full_name || "Nom non renseigné";
-  const email = document.createElement("small");
-  email.textContent = user.email;
-  copy.append(name, email);
-  wrapper.append(avatar, copy);
-  cell.append(wrapper);
-  return cell;
-}
-
-function createRoleCell(user) {
-  const cell = document.createElement("td");
-  const select = document.createElement("select");
-  select.className = "role-select";
-  select.setAttribute("aria-label", `Rôle de ${user.full_name || user.email}`);
-  for (const [value, label] of Object.entries(roleLabels)) {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label;
-    option.selected = value === user.role;
-    select.append(option);
-  }
-  select.disabled = user.id === currentProfile.id;
-  select.addEventListener("change", async () => {
-    select.disabled = true;
-    try {
-      const data = await invokeAdmin("update", { userId: user.id, role: select.value, isActive: user.is_active });
-      Object.assign(user, data.user);
-      toast("Le rôle a été mis à jour.");
-    } catch (error) {
-      select.value = user.role;
-      toast(error.message, "error");
-    } finally {
-      select.disabled = false;
-    }
-  });
-  cell.append(select);
-  return cell;
-}
-
-function createActionsCell(user) {
-  const cell = document.createElement("td");
-  const actions = document.createElement("div");
-  actions.className = "row-actions";
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.className = "icon-button";
-  toggle.title = user.is_active ? "Suspendre" : "Réactiver";
-  toggle.setAttribute("aria-label", `${toggle.title} ${user.full_name || user.email}`);
-  toggle.innerHTML = `<i data-lucide="${user.is_active ? "user-round-x" : "user-round-check"}" aria-hidden="true"></i>`;
-  toggle.disabled = user.id === currentProfile.id;
-  toggle.addEventListener("click", async () => {
-    toggle.disabled = true;
-    try {
-      const data = await invokeAdmin("update", { userId: user.id, role: user.role, isActive: !user.is_active });
-      Object.assign(user, data.user);
-      renderAdministrators();
-      toast(user.is_active ? "Le compte a été réactivé." : "Le compte a été suspendu.");
-    } catch (error) {
-      toggle.disabled = false;
-      toast(error.message, "error");
-    }
-  });
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.className = "icon-button danger";
-  remove.title = "Supprimer l’accès";
-  remove.setAttribute("aria-label", `Supprimer l’accès de ${user.full_name || user.email}`);
-  remove.innerHTML = '<i data-lucide="trash-2" aria-hidden="true"></i>';
-  remove.disabled = user.id === currentProfile.id;
-  remove.addEventListener("click", async () => {
-    const confirmed = window.confirm(`Supprimer définitivement l’accès de ${user.full_name || user.email} ?`);
-    if (!confirmed) return;
-    remove.disabled = true;
-    try {
-      await invokeAdmin("remove", { userId: user.id });
-      administrators = administrators.filter((administrator) => administrator.id !== user.id);
-      renderAdministrators();
-      toast("L’accès administratif a été supprimé.");
-    } catch (error) {
-      remove.disabled = false;
-      toast(error.message, "error");
-    }
-  });
-  actions.append(toggle, remove);
-  cell.append(actions);
-  return cell;
-}
-
-function renderAdministrators() {
-  const query = selectors.userSearch.value.trim().toLocaleLowerCase("fr");
-  const filtered = administrators.filter((user) => `${user.full_name} ${user.email}`.toLocaleLowerCase("fr").includes(query));
-  selectors.usersBody.replaceChildren();
-  if (!filtered.length) selectors.usersBody.append(createEmptyRow("Aucun compte ne correspond à la recherche."));
-  for (const user of filtered) {
-    const row = document.createElement("tr");
-    row.append(createPersonCell(user), createRoleCell(user));
-    const stateCell = document.createElement("td");
-    const state = document.createElement("span");
-    state.className = `state-badge ${user.is_active ? "active" : "suspended"}`;
-    state.textContent = user.is_active ? "Actif" : "Suspendu";
-    stateCell.append(state);
-    const dateCell = document.createElement("td");
-    const time = document.createElement("time");
-    time.dateTime = user.created_at;
-    time.textContent = formatDate(user.created_at);
-    dateCell.append(time);
-    row.append(stateCell, dateCell, createActionsCell(user));
-    selectors.usersBody.append(row);
-  }
-  selectors.userResults.textContent = `${filtered.length} compte${filtered.length > 1 ? "s" : ""}`;
-  refreshIcons();
-}
-
-function showView(name) {
-  if (name === "administrators" && currentProfile?.role !== "super_admin") name = "overview";
-  document.querySelectorAll("[data-view]").forEach((view) => { view.hidden = view.dataset.view !== name; });
-  document.querySelectorAll("[data-view-link]").forEach((link) => {
-    if (link.dataset.viewLink === name) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-  });
-  const title = name === "administrators" ? "Administrateurs" : "Vue d’ensemble";
-  document.querySelector("[data-context-title]").textContent = title;
-  history.replaceState(null, "", `#${name}`);
-  document.querySelector("[data-sidebar]").classList.remove("is-open");
-}
-
-selectors.loginForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  showMessage(selectors.loginMessage);
-  if (!selectors.loginForm.reportValidity()) return;
-  const data = new FormData(selectors.loginForm);
-  setPending(selectors.loginSubmit, true, "Connexion...");
-  const { data: result, error } = await supabase.auth.signInWithPassword({ email: data.get("email"), password: data.get("password") });
-  if (error) {
-    showMessage(selectors.loginMessage, "Connexion impossible. Vérifiez vos identifiants.");
-    setPending(selectors.loginSubmit, false);
+// ----------------------------------------------------------------------------
+// Écrans d'accès
+// ----------------------------------------------------------------------------
+function showScreen(name) {
+  $('[data-screen="boot"]').hidden = true;
+  const gate = $('[data-gate]');
+  const app = $('[data-app]');
+  if (name === 'app') {
+    gate.hidden = true;
+    app.hidden = false;
     return;
   }
-  try {
-    await loadProfile(result.user);
-    setScreen("app");
-    showView(location.hash.slice(1) || "overview");
-    await loadAdministrators();
-  } catch (profileError) {
-    await supabase.auth.signOut();
-    showMessage(selectors.loginMessage, profileError.message);
-  } finally {
-    setPending(selectors.loginSubmit, false);
-  }
-});
+  app.hidden = true; // le contenu reste en mémoire : rien n'est perdu pendant le verrouillage
+  gate.hidden = false;
+  for (const screen of $$('[data-screen]', gate)) screen.hidden = screen.dataset.screen !== name;
+  const first = $(`[data-screen="${name}"] input`, gate);
+  if (first) setTimeout(() => first.focus(), 30);
+}
 
-document.querySelector("[data-reset-password]").addEventListener("click", async () => {
-  const email = selectors.loginForm.elements.email.value.trim();
-  if (!email) {
-    selectors.loginForm.elements.email.focus();
-    showMessage(selectors.loginMessage, "Saisissez d’abord votre adresse courriel.");
+function formError(form, message) {
+  const box = $('[data-error]', form);
+  if (box) box.textContent = message || '';
+}
+
+async function withBusy(form, task) {
+  const controls = $$('input, button, textarea, select', form);
+  const previous = controls.map((c) => c.disabled);
+  controls.forEach((c) => { c.disabled = true; });
+  formError(form, '');
+  try { return await task(); } catch (error) { formError(form, error.message); return undefined; } finally {
+    controls.forEach((c, i) => { c.disabled = previous[i]; });
+  }
+}
+
+function setupPinScreen(mode) {
+  const create = mode === 'create';
+  $('[data-pin-title]').textContent = create ? 'Créez votre code PIN' : 'Code PIN';
+  $('[data-pin-text]').textContent = create
+    ? 'Ce code à 4 à 8 chiffres protège le back office. Il vous sera demandé à chaque ouverture et après 15 minutes d’inactivité.'
+    : (state.locked ? 'Le back office a été verrouillé après 15 minutes d’inactivité. Saisissez votre code PIN pour reprendre.' : 'Saisissez votre code PIN pour ouvrir le back office.');
+  $('[data-pin-label]').textContent = create ? 'Nouveau code PIN' : 'Code PIN';
+  $('[data-pin-confirm]').hidden = !create;
+  $('#pin-confirm').required = create;
+  $('[data-pin-submit]').textContent = create ? 'Créer mon code PIN' : 'Déverrouiller';
+  const form = $('[data-form="pin"]');
+  form.dataset.mode = mode;
+  form.reset();
+  formError(form, '');
+  showScreen('pin');
+}
+
+async function route() {
+  let me;
+  try {
+    me = await api('/api/auth/me');
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      if (error.code !== 'pin_required') await signedOut(error.status === 403 ? error.message : '');
+      return;
+    }
+    showScreen('login');
+    formError($('[data-form="login"]'), error.message);
     return;
   }
-  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${config.adminSiteUrl}/` });
-  showMessage(selectors.loginMessage, error ? "La demande n’a pas pu être envoyée." : "Un lien de réinitialisation a été envoyé.", !error);
-});
+  state.me = me;
+  if (me.step === 'password') return showScreen('password');
+  if (me.step === 'create_pin') return setupPinScreen('create');
+  if (me.step === 'pin') return setupPinScreen('verify');
+  state.locked = false;
+  state.lastActivity = Date.now();
+  state.lastTouch = Date.now();
+  startApp();
+}
 
-document.querySelector("[data-toggle-password]").addEventListener("click", (event) => {
-  const input = selectors.loginForm.elements.password;
-  input.type = input.type === "password" ? "text" : "password";
-  event.currentTarget.setAttribute("aria-label", input.type === "password" ? "Afficher le mot de passe" : "Masquer le mot de passe");
-});
+async function signedOut(message = '') {
+  state.token = null;
+  state.me = null;
+  state.locked = false;
+  clearTimeout(state.refreshTimer);
+  $('[data-app]').hidden = true;
+  const form = $('[data-form="login"]');
+  form.reset();
+  showScreen('login');
+  formError(form, message);
+}
 
-document.querySelectorAll("[data-view-link]").forEach((link) => link.addEventListener("click", (event) => {
-  event.preventDefault();
-  showView(link.dataset.viewLink);
-}));
+async function logout() {
+  if (state.dirty && !confirm('Des modifications ne sont pas enregistrées. Se déconnecter quand même ?')) return;
+  state.dirty = false;
+  try { await request('/api/auth/logout', { method: 'POST' }); } catch { /* déjà déconnecté */ }
+  await signedOut('Vous êtes déconnecté.');
+}
 
-document.querySelector("[data-open-invite]").addEventListener("click", () => {
-  showMessage(selectors.inviteMessage);
-  selectors.inviteDialog.showModal();
-  document.querySelector("#invite-name").focus();
-});
-document.querySelectorAll("[data-close-invite]").forEach((button) => button.addEventListener("click", () => selectors.inviteDialog.close()));
+function lock() {
+  if (state.locked || !state.me) return;
+  state.locked = true;
+  setupPinScreen('verify');
+}
 
-selectors.inviteForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!selectors.inviteForm.reportValidity()) return;
-  const submit = document.querySelector("[data-invite-submit]");
-  const data = new FormData(selectors.inviteForm);
-  setPending(submit, true, "Envoi...");
-  showMessage(selectors.inviteMessage);
+function bindGateForms() {
+  $('[data-form="login"]').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const identifier = form.identifier.value.trim();
+    const password = form.password.value;
+    if (!identifier || !password) return formError(form, 'Saisissez votre courriel et votre mot de passe.');
+    withBusy(form, async () => {
+      const payload = await request('/api/auth/login', { method: 'POST', auth: false, body: { identifier, password } });
+      applySession(payload.session);
+      form.password.value = '';
+      await route();
+    });
+  });
+
+  $('[data-form="first-password"]').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    withBusy(form, async () => {
+      await api('/api/auth/password', { method: 'POST', body: { new_password: form.new_password.value, confirm: form.confirm.value } });
+      form.reset();
+      await route();
+    });
+  });
+
+  $('[data-form="pin"]').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const pin = form.pin.value.trim();
+    if (!/^\d{4,8}$/.test(pin)) return formError(form, 'Le PIN doit contenir entre 4 et 8 chiffres.');
+    withBusy(form, async () => {
+      if (form.dataset.mode === 'create') {
+        await request('/api/auth/pin', { method: 'POST', body: { action: 'create', pin, confirm: form.confirm.value.trim() } });
+      } else {
+        await request('/api/auth/pin', { method: 'POST', body: { action: 'verify', pin } });
+      }
+      form.reset();
+      const wasLocked = state.locked;
+      state.locked = false;
+      state.lastActivity = Date.now();
+      state.lastTouch = Date.now();
+      if (wasLocked && state.view) { showScreen('app'); toast('Back office déverrouillé.'); }
+      else await route();
+    });
+  });
+
+  $('[data-toggle-password]').addEventListener('click', (event) => {
+    const input = $('#login-password');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    event.currentTarget.textContent = show ? 'Masquer' : 'Afficher';
+    event.currentTarget.setAttribute('aria-pressed', String(show));
+  });
+
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-action="logout"]')) logout();
+  });
+}
+
+// ----------------------------------------------------------------------------
+// Inactivité : verrouillage par PIN
+// ----------------------------------------------------------------------------
+function watchActivity() {
+  const mark = () => { state.lastActivity = Date.now(); };
+  ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach((type) => document.addEventListener(type, mark, { passive: true }));
+  setInterval(async () => {
+    if (!state.me || state.locked || $('[data-app]').hidden) return;
+    const now = Date.now();
+    if (now - state.lastActivity > IDLE_LIMIT_MS) { lock(); return; }
+    if (now - state.lastTouch > TOUCH_EVERY_MS && state.lastActivity > state.lastTouch) {
+      state.lastTouch = now;
+      try { await api('/api/auth/pin', { method: 'POST', body: { action: 'touch' } }); } catch { /* lock() déjà géré */ }
+    }
+  }, 30 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.me && !state.locked && Date.now() - state.lastActivity > IDLE_LIMIT_MS) lock();
+  });
+}
+
+// ----------------------------------------------------------------------------
+// Navigation
+// ----------------------------------------------------------------------------
+const MODULES = [
+  { group: 'Pilotage' },
+  { id: 'accueil', label: 'Accueil', ready: true },
+  { id: 'statistiques', label: 'Statistiques', phase: 7, permission: 'voir_statistiques' },
+  { group: 'Contenus' },
+  { id: 'actualites', label: 'Actualités', phase: 3, permission: 'gerer_actualites' },
+  { id: 'evenements', label: 'Événements', phase: 3, permission: 'gerer_evenements' },
+  { id: 'galerie', label: 'Galerie et médias', phase: 3, permission: 'gerer_galerie' },
+  { id: 'publications', label: 'Publications', phase: 3, permission: 'gerer_publications' },
+  { id: 'equipe', label: 'Équipe et organigramme', phase: 3, permission: 'gerer_equipe' },
+  { group: 'Relations' },
+  { id: 'newsletter', label: 'Newsletter', phase: 5, permission: 'gerer_newsletter' },
+  { id: 'dons', label: 'Dons', phase: 6, permission: 'voir_dons' },
+  { group: 'Administration' },
+  { id: 'utilisateurs', label: 'Utilisateurs et permissions', ready: true, permission: 'gerer_utilisateurs' },
+  { id: 'parametres', label: 'Paramètres et maintenance', phase: 7, permission: 'gerer_parametres' },
+  { id: 'compte', label: 'Mon compte', ready: true },
+];
+
+const can = (permission) => !permission || state.me?.user.is_superadmin || state.me?.permissions.includes(permission);
+
+function renderNav() {
+  const list = $('[data-nav]');
+  list.replaceChildren();
+  let pendingGroup = null;
+  for (const item of MODULES) {
+    if (item.group) { pendingGroup = item.group; continue; }
+    if (!can(item.permission)) continue;
+    if (pendingGroup) { list.append(h('li', { class: 'nav-group', 'aria-hidden': 'true', text: pendingGroup })); pendingGroup = null; }
+    const link = item.ready
+      ? h('a', { class: 'nav-link', href: `#${item.id}`, dataset: { view: item.id } }, item.label)
+      : h('span', { class: 'nav-link disabled', 'aria-disabled': 'true' }, item.label, h('span', { class: 'soon', text: `Phase ${item.phase}` }));
+    list.append(h('li', {}, link));
+  }
+  const name = state.me.user.full_name || state.me.user.email;
+  $('[data-user-name]').textContent = name;
+  $('[data-sidebar-user]').textContent = `${name} · ${state.me.user.is_superadmin ? 'Super admin' : 'Équipe'}`;
+}
+
+function setMenu(open) {
+  $('#sidebar').classList.toggle('open', open);
+  $('[data-scrim]').hidden = !open;
+  $('[data-menu-toggle]').setAttribute('aria-expanded', String(open));
+}
+
+function startApp() {
+  showScreen('app');
+  renderNav();
+  const wanted = location.hash.slice(1);
+  const target = MODULES.find((m) => m.id === wanted && m.ready && can(m.permission)) ? wanted : 'accueil';
+  renderView(target);
+}
+
+function renderView(id, { keepDirty = false } = {}) {
+  if ($('[data-dialog]').open) closeDialog();
+  if (!keepDirty && state.dirty && state.view !== id && !confirm('Des modifications ne sont pas enregistrées. Quitter cette page ?')) {
+    history.replaceState(null, '', `#${state.view}`);
+    return;
+  }
+  if (!keepDirty) state.dirty = false;
+  state.view = id;
+  if (location.hash.slice(1) !== id) history.replaceState(null, '', `#${id}`);
+  $$('[data-view]', $('[data-nav]')).forEach((a) => {
+    if (a.dataset.view === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  setMenu(false);
+  const container = $('main [data-view]');
+  container.replaceChildren();
+  const views = { accueil: viewHome, utilisateurs: viewUsers, compte: viewAccount };
+  (views[id] || viewHome)(container);
+  $('#main').focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function toast(message, type = 'ok') {
+  const box = $('[data-toast]');
+  box.textContent = message;
+  box.className = `toast${type === 'error' ? ' error' : ''}`;
+  box.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { box.hidden = true; }, 4200);
+}
+
+function pageHead(eyebrow, title, text) {
+  return h('header', { class: 'page-head' }, h('span', { class: 'eyebrow', text: eyebrow }), h('h1', { text: title }), text ? h('p', { text }) : null);
+}
+
+// ----------------------------------------------------------------------------
+// Accueil
+// ----------------------------------------------------------------------------
+function viewHome(container) {
+  const { user } = state.me;
+  const first = (user.full_name || '').split(/\s+/)[0];
+  container.append(
+    pageHead('Back office', first ? `Bonjour, ${first}` : 'Bonjour', 'Voici les modules du back office. Ceux qui portent un numéro de phase arrivent au fil des livraisons.'),
+    h('section', { class: 'card' },
+      h('h2', { text: 'Modules' }),
+      h('div', { class: 'module-grid' },
+        MODULES.filter((m) => !m.group && m.id !== 'accueil' && can(m.permission)).map((m) => h('div', { class: `module-tile${m.ready ? ' ready' : ''}` },
+          h('strong', {}, m.ready ? h('a', { href: `#${m.id}`, text: m.label }) : m.label),
+          h('span', { text: m.ready ? 'Disponible' : `Prévu en phase ${m.phase}` }))))),
+    h('section', { class: 'card' },
+      h('h2', { text: 'Vos permissions' }),
+      user.is_superadmin
+        ? h('p', { text: 'Super admin : vous avez toutes les permissions.' })
+        : (state.me.permissions.length
+          ? h('ul', {}, state.me.definitions.filter((d) => state.me.permissions.includes(d.key)).map((d) => h('li', {}, h('strong', { text: d.title }), ' — ', d.description)))
+          : h('p', { class: 'muted', text: 'Aucune permission pour le moment. Un administrateur peut vous en accorder.' }))),
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Utilisateurs et permissions (écran des accès, modèle ComptaGuide)
+// ----------------------------------------------------------------------------
+function switchInput({ name, checked, disabled, label, onChange }) {
+  const input = h('input', { type: 'checkbox', role: 'switch', name, 'aria-label': label });
+  input.checked = Boolean(checked);
+  input.disabled = Boolean(disabled);
+  if (onChange) input.addEventListener('change', onChange);
+  return h('span', { class: 'switch' }, input, h('span', { class: 'switch-track', 'aria-hidden': 'true' }));
+}
+
+function summarizeChange(entry, definitions) {
+  const title = (key) => definitions.find((d) => d.key === key)?.title || key;
+  const before = entry.before || {};
+  const after = entry.after || {};
+  const parts = [];
+  if (before.created) parts.push(`Compte créé avec ${(after.permissions || []).length} permission(s)`);
+  if (typeof before.is_active === 'boolean' && before.is_active !== after.is_active) parts.push(after.is_active ? 'Compte réactivé' : 'Compte suspendu');
+  if (Array.isArray(before.permissions) && Array.isArray(after.permissions)) {
+    const added = after.permissions.filter((k) => !before.permissions.includes(k)).map(title);
+    const removed = before.permissions.filter((k) => !after.permissions.includes(k)).map(title);
+    if (added.length) parts.push(`Accordé : ${added.join(', ')}`);
+    if (removed.length) parts.push(`Retiré : ${removed.join(', ')}`);
+  }
+  if (after.pin) parts.push('PIN réinitialisé');
+  if (after.mot_de_passe) parts.push('Mot de passe temporaire attribué');
+  return parts.join(' · ') || 'Modification enregistrée';
+}
+
+async function viewUsers(container) {
+  container.append(pageHead('Administration des accès', 'Utilisateurs et permissions',
+    'Choisissez une personne pour voir et régler ses accès. Chaque changement exige un motif et reste dans l’historique.'));
+  const loading = h('p', { class: 'muted', role: 'status', text: 'Chargement des comptes…' });
+  container.append(loading);
+
+  let data;
+  try { data = await api('/api/admin/users'); } catch (error) {
+    loading.replaceWith(h('p', { class: 'notice red', role: 'alert', text: error.message }));
+    return;
+  }
+  loading.remove();
+
+  const layout = h('div', { class: 'access' });
+  const listCard = h('section', { class: 'card', 'aria-labelledby': 'people-title' });
+  const detail = h('section', { class: 'card', 'aria-live': 'polite' });
+  layout.append(listCard, detail);
+  container.append(layout);
+
+  let selectedId = new URLSearchParams(location.search).get('personne') || null;
+  const isNarrow = () => window.matchMedia('(max-width: 979px)').matches;
+
+  function renderList() {
+    const createButton = h('button', { type: 'button', class: 'primary small', onclick: () => openCreateDialog(data, reload) }, '+ Nouveau compte');
+    const items = data.people.map((p) => {
+      const badges = [];
+      if (p.role === 'superadmin') badges.push(h('span', { class: 'badge', text: 'Super admin' }));
+      if (!p.is_active) badges.push(h('span', { class: 'badge red', text: 'Suspendu' }));
+      else if (p.must_change_password) badges.push(h('span', { class: 'badge amber', text: 'Mot de passe temporaire' }));
+      else if (!p.has_pin) badges.push(h('span', { class: 'badge amber', text: 'PIN à créer' }));
+      if (p.id === data.me) badges.push(h('span', { class: 'badge green', text: 'Vous' }));
+      return h('li', {}, h('button', {
+        type: 'button', class: 'person', 'aria-current': p.id === selectedId ? 'true' : 'false',
+        onclick: () => select(p.id),
+      },
+      h('span', { class: 'person-name' }, p.full_name || p.email, badges),
+      h('span', { class: 'person-meta', text: `${p.email} · ${p.role === 'superadmin' ? 'toutes les permissions' : `${p.permissions.length} permission(s)`}` })));
+    });
+    listCard.replaceChildren(
+      h('div', { class: 'access-toolbar' }, h('h2', { id: 'people-title', text: `Équipe · ${data.people.length}` }), createButton),
+      h('ul', { class: 'people' }, items),
+    );
+    listCard.hidden = isNarrow() && Boolean(selectedId);
+  }
+
+  async function reload(keepId = selectedId) {
+    data = await api('/api/admin/users');
+    selectedId = keepId;
+    renderList();
+    if (selectedId) await renderDetail(selectedId); else renderEmpty();
+  }
+
+  function renderEmpty() {
+    detail.hidden = isNarrow();
+    detail.replaceChildren(h('p', { class: 'muted', text: 'Choisissez une personne dans la liste pour afficher ses accès.' }));
+  }
+
+  async function select(id) {
+    if (state.dirty && id !== selectedId && !confirm('Des modifications ne sont pas enregistrées. Changer de personne ?')) return;
+    state.dirty = false;
+    selectedId = id;
+    renderList();
+    await renderDetail(id);
+    if (isNarrow()) detail.scrollIntoView({ block: 'start' });
+  }
+
+  async function renderDetail(id) {
+    detail.hidden = false;
+    detail.replaceChildren(h('p', { class: 'muted', role: 'status', text: 'Chargement de la fiche…' }));
+    let sheet;
+    try { sheet = await api(`/api/admin/users?id=${encodeURIComponent(id)}`); } catch (error) {
+      detail.replaceChildren(h('p', { class: 'notice red', role: 'alert', text: error.message }));
+      return;
+    }
+    const person = sheet.person;
+    const self = person.id === data.me;
+    const targetIsSuper = person.role === 'superadmin';
+    const readOnly = self || targetIsSuper;
+    const mine = data.my_permissions;
+
+    const back = h('button', {
+      type: 'button', class: 'ghost small back-to-list',
+      onclick: () => {
+        if (state.dirty && !confirm('Des modifications ne sont pas enregistrées. Revenir à la liste ?')) return;
+        state.dirty = false; selectedId = null; renderList(); renderEmpty();
+      },
+    }, '← Toute l’équipe');
+
+    const notices = [];
+    if (self) notices.push(h('p', { class: 'notice', text: 'C’est votre propre compte : vos accès ne peuvent être modifiés que par un autre administrateur.' }));
+    if (targetIsSuper && !self) notices.push(h('p', { class: 'notice', text: 'Super admin : toutes les permissions, non modifiables depuis cet écran.' }));
+    if (!person.is_active) notices.push(h('p', { class: 'notice amber', text: 'Compte suspendu : la personne ne peut plus se connecter. Les permissions ci-dessous sont conservées et reprendront effet à la réactivation.' }));
+    if (person.must_change_password) notices.push(h('p', { class: 'notice amber', text: 'Mot de passe temporaire : la personne doit encore choisir son mot de passe personnel.' }));
+
+    const form = h('form', { novalidate: true });
+    const initial = new Set(person.permissions);
+    const rows = sheet && data.definitions.map((d) => {
+      const locked = readOnly || (!data.is_superadmin && !mine.includes(d.key));
+      const row = h('div', { class: `perm${locked && !readOnly ? ' locked' : ''}` });
+      const sw = switchInput({
+        name: 'perm', checked: initial.has(d.key), disabled: locked, label: d.title,
+        onChange: (event) => { row.classList.toggle('changed', event.target.checked !== initial.has(d.key)); markDirty(); },
+      });
+      sw.querySelector('input').value = d.key;
+      row.append(h('div', {}, h('strong', { text: d.title }), h('p', { text: d.description })), sw);
+      return row;
+    });
+
+    const activeRow = h('div', { class: 'active-row' });
+    const activeSwitch = switchInput({
+      name: 'is_active', checked: person.is_active, disabled: readOnly, label: 'Compte actif',
+      onChange: (event) => { activeRow.classList.toggle('changed', event.target.checked !== person.is_active); markDirty(); },
+    });
+    activeRow.append(h('div', {}, h('strong', { text: 'Compte actif' }), h('p', { class: 'fine', style: 'margin:0', text: 'Désactivé, le compte ne peut plus se connecter.' })), activeSwitch);
+
+    const reason = h('textarea', { id: 'access-reason', name: 'reason', minlength: '10', maxlength: '1000', required: true, 'aria-describedby': 'reason-hint', disabled: readOnly });
+    const error = h('p', { class: 'form-error', role: 'alert' });
+    const save = h('button', { type: 'submit', class: 'primary', disabled: readOnly }, 'Enregistrer les accès');
+    const cancel = h('button', { type: 'button', class: 'ghost', disabled: readOnly, onclick: () => { state.dirty = false; renderDetail(id); } }, 'Annuler les modifications');
+
+    function markDirty() {
+      const changed = $$('input[name="perm"]', form).some((i) => i.checked !== initial.has(i.value))
+        || $('input[name="is_active"]', form).checked !== person.is_active;
+      state.dirty = changed;
+    }
+
+    form.append(
+      h('h3', { text: 'Permissions' }),
+      h('div', { class: 'perm-list' }, rows),
+      activeRow,
+      h('label', { for: 'access-reason' }, 'Motif du changement'),
+      reason,
+      h('p', { class: 'hint', id: 'reason-hint', text: 'Obligatoire, 10 caractères minimum. Exemple : « Prend en charge les publications à partir de janvier ».' }),
+      error,
+      h('div', { class: 'button-row' }, save, cancel),
+    );
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (readOnly) return;
+      const motive = reason.value.trim();
+      if (motive.length < 10) { error.textContent = 'Indiquez le motif du changement (10 caractères minimum).'; reason.focus(); return; }
+      const permissions = $$('input[name="perm"]', form).filter((i) => i.checked).map((i) => i.value);
+      const isActive = $('input[name="is_active"]', form).checked;
+      if (!isActive && person.is_active && !confirm(`Suspendre le compte de ${person.full_name || person.email} ? La personne ne pourra plus se connecter.`)) return;
+      await withBusy(form, async () => {
+        try {
+          await api('/api/admin/users', { method: 'POST', body: { action: 'access', id: person.id, version: person.version, permissions, is_active: isActive, reason: motive } });
+        } catch (err) {
+          error.textContent = err.code === 'stale' ? `${err.message}` : err.message;
+          throw err;
+        }
+        state.dirty = false;
+        toast('Accès enregistrés.');
+        await reload(person.id);
+      }).catch(() => {});
+    });
+
+    // Actions sensibles : PIN et mot de passe, avec le même motif obligatoire.
+    const actions = readOnly ? null : h('div', { class: 'danger-zone' },
+      h('h3', { text: 'Connexion de la personne' }),
+      h('p', { class: 'fine', text: 'Ces actions utilisent le motif saisi ci-dessus.' }),
+      h('div', { class: 'button-row' },
+        h('button', {
+          type: 'button', class: 'secondary small',
+          onclick: () => sensitive('reset_pin', `Réinitialiser le PIN de ${person.full_name || person.email} ? La personne en choisira un nouveau à sa prochaine connexion.`),
+        }, 'Réinitialiser le PIN'),
+        h('button', {
+          type: 'button', class: 'danger small',
+          onclick: () => sensitive('reset_password', `Attribuer un mot de passe temporaire à ${person.full_name || person.email} ? Son mot de passe actuel cessera de fonctionner.`),
+        }, 'Mot de passe temporaire')));
+
+    async function sensitive(action, question) {
+      const motive = reason.value.trim();
+      if (motive.length < 10) { error.textContent = 'Indiquez d’abord le motif (10 caractères minimum).'; reason.focus(); return; }
+      if (state.dirty) { error.textContent = 'Enregistrez ou annulez d’abord les changements de permissions.'; return; }
+      if (!confirm(question)) return;
+      error.textContent = '';
+      try {
+        const result = await api('/api/admin/users', { method: 'POST', body: { action, id: person.id, reason: motive } });
+        if (result.temporary_password) showTemporaryPassword(person, result.temporary_password);
+        else toast('PIN réinitialisé.');
+        await reload(person.id);
+      } catch (err) { error.textContent = err.message; }
+    }
+
+    const history = h('details', { class: 'history', open: sheet.history.length > 0 && sheet.history.length <= 3 },
+      h('summary', { text: `Derniers changements d’accès · ${sheet.history.length}` }),
+      sheet.history.length
+        ? h('ol', {}, sheet.history.map((entry) => h('li', {},
+          h('time', { datetime: entry.created_at, text: formatDate(entry.created_at) }), ' · ', entry.actor,
+          h('p', { class: 'reason', text: entry.reason }),
+          h('p', { class: 'diff', text: summarizeChange(entry, data.definitions) }))))
+        : h('p', { class: 'muted', text: 'Aucun changement enregistré pour cette personne.' }),
+      sheet.history.length >= 25 ? h('p', { class: 'fine', text: 'Les 25 derniers changements sont affichés.' }) : null);
+
+    detail.replaceChildren(
+      back,
+      h('h2', { style: 'margin-top:0.5rem', text: person.full_name || person.email }),
+      h('dl', { class: 'facts' },
+        h('dt', { text: 'Courriel' }), h('dd', { text: person.email }),
+        h('dt', { text: 'Rôle' }), h('dd', { text: targetIsSuper ? 'Super admin' : 'Équipe' }),
+        h('dt', { text: 'Code PIN' }), h('dd', { text: person.has_pin ? 'Créé' : 'Pas encore créé' }),
+        h('dt', { text: 'Dernière visite' }), h('dd', { text: formatDate(person.last_seen_at) })),
+      ...notices,
+      form,
+      actions,
+      history,
+    );
+  }
+
+  window.removeEventListener('resize', viewUsers.onResize || (() => {}));
+  viewUsers.onResize = () => { if (!listCard.isConnected) return; listCard.hidden = isNarrow() && Boolean(selectedId); if (!selectedId) renderEmpty(); };
+  window.addEventListener('resize', viewUsers.onResize);
+  renderList();
+  if (selectedId) await renderDetail(selectedId); else renderEmpty();
+}
+
+function openDialog(...content) {
+  const dialog = $('[data-dialog]');
+  $('[data-dialog-body]', dialog).replaceChildren(h('div', { class: 'dialog-inner' }, ...content));
+  if (!dialog.open) dialog.showModal();
+  return dialog;
+}
+const closeDialog = () => $('[data-dialog]').close();
+
+function showTemporaryPassword(person, password) {
+  const code = h('code', { text: password });
+  const copy = h('button', {
+    type: 'button', class: 'secondary small',
+    onclick: async (event) => {
+      try { await navigator.clipboard.writeText(password); event.currentTarget.textContent = 'Copié'; } catch { event.currentTarget.textContent = 'Copiez à la main'; }
+    },
+  }, 'Copier');
+  openDialog(
+    h('h2', { id: 'dialog-title', text: 'Mot de passe temporaire' }),
+    h('p', {}, 'Transmettez ce mot de passe à ', h('strong', { text: person.full_name || person.email }), ' par un canal sûr (en main propre, par téléphone). Il ne sera plus jamais affiché.'),
+    h('div', { class: 'secret-box' }, code, copy),
+    h('p', { class: 'fine', text: `À la première connexion avec ${person.email}, la personne choisira son mot de passe personnel, puis son code PIN.` }),
+    h('div', { class: 'button-row' }, h('button', { type: 'button', class: 'primary', onclick: closeDialog }, 'J’ai transmis le mot de passe')),
+  );
+}
+
+function openCreateDialog(data, reload) {
+  const form = h('form', { novalidate: true });
+  const definitions = data.definitions.filter((d) => data.is_superadmin || data.my_permissions.includes(d.key));
+  const error = h('p', { class: 'form-error', role: 'alert' });
+  form.append(
+    h('label', { for: 'new-name' }, 'Nom complet'),
+    h('input', { id: 'new-name', name: 'full_name', type: 'text', autocomplete: 'off', required: true, maxlength: '160' }),
+    h('label', { for: 'new-email' }, 'Courriel'),
+    h('input', { id: 'new-email', name: 'email', type: 'email', autocomplete: 'off', required: true }),
+    h('h3', { style: 'margin-top:1rem', text: 'Permissions de départ' }),
+    h('div', { class: 'perm-list' }, definitions.map((d) => {
+      const sw = switchInput({ name: 'perm', checked: d.key === 'acces_dashboard', label: d.title });
+      sw.querySelector('input').value = d.key;
+      return h('div', { class: 'perm' }, h('div', {}, h('strong', { text: d.title }), h('p', { text: d.description })), sw);
+    })),
+    h('label', { for: 'new-reason' }, 'Motif de la création'),
+    h('textarea', { id: 'new-reason', name: 'reason', required: true, minlength: '10', maxlength: '1000' }),
+    error,
+    h('div', { class: 'button-row' },
+      h('button', { type: 'submit', class: 'primary' }, 'Créer le compte'),
+      h('button', { type: 'button', class: 'ghost', onclick: closeDialog }, 'Annuler')),
+  );
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const body = {
+      action: 'create',
+      full_name: form.full_name.value.trim(),
+      email: form.email.value.trim(),
+      reason: form.reason.value.trim(),
+      permissions: $$('input[name="perm"]', form).filter((i) => i.checked).map((i) => i.value),
+    };
+    if (body.full_name.length < 2) { error.textContent = 'Indiquez le nom complet.'; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) { error.textContent = 'Courriel invalide.'; return; }
+    if (body.reason.length < 10) { error.textContent = 'Indiquez le motif (10 caractères minimum).'; return; }
+    await withBusy(form, async () => {
+      const result = await api('/api/admin/users', { method: 'POST', body });
+      try { await reload(result.id); } catch { /* la liste se rechargera */ }
+      showTemporaryPassword({ full_name: body.full_name, email: body.email }, result.temporary_password);
+    });
+  });
+  openDialog(
+    h('h2', { id: 'dialog-title', text: 'Nouveau compte' }),
+    h('p', { class: 'muted', text: 'Un mot de passe temporaire sera généré. Vous le transmettrez vous-même à la personne.' }),
+    form,
+  );
+  setTimeout(() => form.full_name.focus(), 30);
+}
+
+// ----------------------------------------------------------------------------
+// Mon compte
+// ----------------------------------------------------------------------------
+function viewAccount(container) {
+  const { user } = state.me;
+  const passwordForm = h('form', { novalidate: true },
+    h('h2', { text: 'Mot de passe' }),
+    h('label', { for: 'acc-current' }, 'Mot de passe actuel'),
+    h('input', { id: 'acc-current', name: 'current_password', type: 'password', autocomplete: 'current-password', required: true }),
+    h('label', { for: 'acc-new' }, 'Nouveau mot de passe'),
+    h('input', { id: 'acc-new', name: 'new_password', type: 'password', autocomplete: 'new-password', minlength: '12', required: true }),
+    h('p', { class: 'hint', text: 'Au moins 12 caractères, avec des lettres et au moins un chiffre.' }),
+    h('label', { for: 'acc-confirm' }, 'Confirmer'),
+    h('input', { id: 'acc-confirm', name: 'confirm', type: 'password', autocomplete: 'new-password', required: true }),
+    h('p', { class: 'form-error', role: 'alert', dataset: { error: '' } }),
+    h('button', { type: 'submit', class: 'primary' }, 'Changer le mot de passe'));
+  passwordForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    withBusy(passwordForm, async () => {
+      await api('/api/auth/password', { method: 'POST', body: { current_password: passwordForm.current_password.value, new_password: passwordForm.new_password.value, confirm: passwordForm.confirm.value } });
+      passwordForm.reset();
+      toast('Mot de passe modifié.');
+    });
+  });
+
+  const pinForm = h('form', { novalidate: true },
+    h('h2', { text: 'Code PIN' }),
+    h('label', { for: 'acc-pin-current' }, 'PIN actuel'),
+    h('input', { id: 'acc-pin-current', name: 'current_pin', type: 'password', inputmode: 'numeric', autocomplete: 'off', class: 'pin-input', maxlength: '8', required: true }),
+    h('label', { for: 'acc-pin-new' }, 'Nouveau PIN'),
+    h('input', { id: 'acc-pin-new', name: 'new_pin', type: 'password', inputmode: 'numeric', autocomplete: 'off', class: 'pin-input', maxlength: '8', required: true }),
+    h('p', { class: 'hint', text: '4 à 8 chiffres, pas une suite évidente.' }),
+    h('p', { class: 'form-error', role: 'alert', dataset: { error: '' } }),
+    h('button', { type: 'submit', class: 'primary' }, 'Changer le PIN'));
+  pinForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    withBusy(pinForm, async () => {
+      await api('/api/auth/pin', { method: 'POST', body: { action: 'change', current_pin: pinForm.current_pin.value.trim(), new_pin: pinForm.new_pin.value.trim() } });
+      pinForm.reset();
+      toast('Code PIN modifié.');
+    });
+  });
+
+  container.append(
+    pageHead('Mon compte', user.full_name || user.email, 'Vos informations de connexion. Le mot de passe et le PIN sont personnels : ne les communiquez à personne.'),
+    h('section', { class: 'card' }, h('dl', { class: 'facts' },
+      h('dt', { text: 'Courriel' }), h('dd', { text: user.email }),
+      h('dt', { text: 'Rôle' }), h('dd', { text: user.is_superadmin ? 'Super admin' : 'Équipe' }))),
+    h('div', { class: 'grid-2' }, h('section', { class: 'card' }, passwordForm), h('section', { class: 'card' }, pinForm)),
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Démarrage
+// ----------------------------------------------------------------------------
+function bindShell() {
+  $('[data-menu-toggle]').addEventListener('click', () => setMenu(!$('#sidebar').classList.contains('open')));
+  $('[data-scrim]').addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') setMenu(false); });
+  window.addEventListener('hashchange', () => {
+    const id = location.hash.slice(1);
+    const module = MODULES.find((m) => m.id === id && m.ready && can(m.permission));
+    if (module && state.me && !state.locked && id !== state.view) renderView(id);
+  });
+  window.addEventListener('beforeunload', (event) => { if (state.dirty) { event.preventDefault(); event.returnValue = ''; } });
+}
+
+async function boot() {
+  bindGateForms();
+  bindShell();
+  watchActivity();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
   try {
-    await invokeAdmin("invite", { fullName: data.get("fullName"), email: data.get("email"), role: data.get("role") });
-    selectors.inviteForm.reset();
-    selectors.inviteDialog.close();
-    toast("L’invitation a été envoyée.");
-    await loadAdministrators();
-  } catch (error) {
-    showMessage(selectors.inviteMessage, error.message);
-  } finally {
-    setPending(submit, false);
+    await refreshSession();
+    await route();
+  } catch {
+    showScreen('login');
   }
-});
+}
 
-selectors.userSearch.addEventListener("input", renderAdministrators);
-document.querySelector("[data-sign-out]").addEventListener("click", async () => {
-  await supabase.auth.signOut();
-  currentProfile = null;
-  setScreen("auth");
-});
-
-const accountTrigger = document.querySelector("[data-account-trigger]");
-const accountPopover = document.querySelector("[data-account-popover]");
-accountTrigger.addEventListener("click", () => {
-  const expanded = accountTrigger.getAttribute("aria-expanded") === "true";
-  accountTrigger.setAttribute("aria-expanded", String(!expanded));
-  accountPopover.hidden = expanded;
-});
-document.addEventListener("click", (event) => {
-  if (!event.target.closest(".account-menu")) {
-    accountTrigger.setAttribute("aria-expanded", "false");
-    accountPopover.hidden = true;
-  }
-});
-
-document.querySelector("[data-sidebar-open]").addEventListener("click", () => document.querySelector("[data-sidebar]").classList.add("is-open"));
-document.querySelector("[data-sidebar-close]").addEventListener("click", () => document.querySelector("[data-sidebar]").classList.remove("is-open"));
-document.querySelector("[data-current-date]").dateTime = new Date().toISOString();
-document.querySelector("[data-current-date]").textContent = new Intl.DateTimeFormat("fr-HT", { dateStyle: "full" }).format(new Date());
-
-window.addEventListener("load", refreshIcons);
-initializeSession();
-
+boot();

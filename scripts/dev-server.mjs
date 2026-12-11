@@ -110,8 +110,22 @@ const server = createServer(async (req, res) => {
   try {
     /* ----- Fonctions /api ----- */
     if (url.pathname.startsWith('/api/')) {
-      const route = ROUTES.find(route => route.source === url.pathname);
-      const target = route ? new URL(route.destination, url.origin) : url;
+      // Réécritures de vercel.json, y compris la forme /api/x/:action(a|b) → /api/x?action=:action
+      let target = url;
+      for (const route of ROUTES) {
+        const match = route.source.match(/^(.*)\/:(\w+)\(([^)]+)\)$/);
+        if (match) {
+          const [, prefix, name, choices] = match;
+          const value = url.pathname.startsWith(prefix + '/') ? url.pathname.slice(prefix.length + 1) : null;
+          if (value && choices.split('|').includes(value)) {
+            target = new URL(route.destination.replace(`:${name}`, value), url.origin);
+            break;
+          }
+        } else if (route.source === url.pathname) {
+          target = new URL(route.destination, url.origin);
+          break;
+        }
+      }
       const params = new URLSearchParams(url.searchParams);
       target.searchParams.forEach((value, key) => params.set(key, value));
       const apiPath = target.pathname.slice(5).replace(/\/+$/, '');

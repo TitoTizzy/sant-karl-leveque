@@ -1,0 +1,17 @@
+{
+  "name": "Sant Karl Lévêque — Back office",
+  "short_name": "SKL Admin",
+  "description": "Back office du site de Sant Karl Lévêque.",
+  "lang": "fr",
+  "id": "/admin/",
+  "start_url": "/admin/",
+  "scope": "/admin/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f7fa",
+  "theme_color": "#031d36",
+  "icons": [
+    { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

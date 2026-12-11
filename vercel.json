@@ -10,6 +10,16 @@
       "permanent": false
     }
   ],
+  "rewrites": [
+    {
+      "source": "/api/auth/:action(login|refresh|logout|me|pin|password)",
+      "destination": "/api/auth?action=:action"
+    },
+    {
+      "source": "/api/admin/:action(users)",
+      "destination": "/api/admin?action=:action"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -40,7 +50,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; media-src 'self' https:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self'; worker-src 'self' blob:; media-src 'self' https:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         }
       ]
     },

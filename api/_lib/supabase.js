@@ -33,10 +33,11 @@ export function getAnonClient() {
  * Identité de la personne connectée au back office.
  * - session Supabase valide (en-tête Authorization: Bearer …) ;
  * - compte actif et rôle du back office ;
+ * - mot de passe temporaire déjà remplacé (sauf allowPasswordChange: true) ;
  * - PIN saisi depuis moins de 15 minutes (sauf requirePin: false, pour l'écran du PIN lui-même).
  * Retourne { user, profile, role, permissions, isSuperAdmin }.
  */
-export async function requireStaff(req, { requirePin = true } = {}) {
+export async function requireStaff(req, { requirePin = true, allowPasswordChange = false } = {}) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) throw httpError(401, 'Authentification requise.');
@@ -47,7 +48,7 @@ export async function requireStaff(req, { requirePin = true } = {}) {
 
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('id, email, username, full_name, role, permissions, is_active, pin_hash')
+    .select('id, email, username, full_name, role, permissions, is_active, pin_hash, must_change_password, updated_at')
     .eq('id', userData.user.id)
     .maybeSingle();
 
@@ -55,8 +56,11 @@ export async function requireStaff(req, { requirePin = true } = {}) {
     throw httpError(403, 'Ce compte n’a pas accès au back office.');
   }
   if (!profile.is_active) throw httpError(403, 'Ce compte est suspendu.');
+  if (profile.must_change_password && !allowPasswordChange) {
+    throw Object.assign(httpError(403, 'Choisissez d’abord votre mot de passe personnel.'), { code: 'password_change_required' });
+  }
   if (requirePin && !hasValidPinCookie(req, profile.id)) {
-    throw httpError(401, 'Code PIN requis ou expiré.');
+    throw Object.assign(httpError(401, 'Code PIN requis ou expiré.'), { code: 'pin_required' });
   }
 
   const { pin_hash: pinHash, ...safeProfile } = profile;

@@ -46,6 +46,8 @@ async function networkFirst(request, fallbackUrl) {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
+  // L'API et le back office ne passent jamais par le cache du site public.
+  if (url.origin === self.location.origin && /^\/(api|admin)(\/|$)/.test(url.pathname)) return;
   const isCodeAsset = url.origin === self.location.origin && ["script", "style", "worker"].includes(event.request.destination);
   const isRangeRequest = event.request.headers.has("range");
 

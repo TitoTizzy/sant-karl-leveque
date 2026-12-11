@@ -17,6 +17,21 @@ const requiredFiles = [
   "api/_lib/permissions.js",
   "api/_lib/rate-limit.js",
   "api/_lib/activity.js",
+  "api/_lib/session.js",
+  "api/auth.js",
+  "api/admin.js",
+  "api/_auth/login.js",
+  "api/_auth/refresh.js",
+  "api/_auth/logout.js",
+  "api/_auth/me.js",
+  "api/_auth/pin.js",
+  "api/_auth/password.js",
+  "api/_admin/users.js",
+  "admin/js/admin.js",
+  "admin/css/admin.css",
+  "admin/manifest.webmanifest",
+  "admin/sw.js",
+  "supabase/migrations/202612110001_acces_back_office.sql",
   "admin/index.html",
   "supabase/config.toml",
   "supabase/migrations/202612100001_plateforme.sql",
@@ -63,7 +78,7 @@ for (const required of ["enable row level security", "revoke all on public.%I fr
 if (/\bpartners\b|trivia|\bmembers\b/i.test(migration.replace(/--.*$/gm, ""))) errors.push("Backend: le schéma contient un module exclu du plan (partenaires, trivia ou membres)");
 
 // 3. Aucun secret serveur côté navigateur
-const browserFiles = ["admin/index.html", "admin/js/admin.js", "admin/js/config.js", "js/app.js", "service-worker.js"];
+const browserFiles = ["admin/index.html", "admin/js/admin.js", "admin/sw.js", "js/app.js", "service-worker.js"];
 for (const file of browserFiles) {
   const content = await read(file);
   for (const forbidden of ["SUPABASE_SERVICE_ROLE_KEY", "service_role", "ADMIN_PIN_COOKIE_SECRET"]) {
@@ -83,6 +98,24 @@ if (!vercel.redirects?.some((rule) => rule.source === "/admin" && rule.destinati
 const csp = vercel.headers?.find((rule) => rule.source === "/(.*)")?.headers.find((h) => h.key === "Content-Security-Policy")?.value || "";
 if (!csp.includes("frame-ancestors 'none'") || !csp.includes("object-src 'none'")) errors.push("Backend: Content-Security-Policy incomplète");
 if (!(await read("supabase/config.toml")).includes("enable_signup = false")) errors.push("Backend: inscriptions publiques non désactivées");
+
+// 5. Phase 2 : chaque route réécrite existe dans son dispatcher, sans dépendance externe côté admin
+for (const rule of vercel.rewrites || []) {
+  const match = rule.source.match(/^\/api\/(auth|admin)\/:action\(([^)]+)\)$/);
+  if (!match) continue;
+  const dispatcher = await read(`api/${match[1]}.js`);
+  for (const action of match[2].split("|")) {
+    if (!new RegExp(`\\b${action.replace(/-/g, "\\-")}\\s*:`).test(dispatcher) && !dispatcher.includes(`'${action}':`)) {
+      errors.push(`API: route /api/${match[1]}/${action} absente du dispatcher`);
+    }
+  }
+}
+if (/<script[^>]+src="https?:/i.test(adminHtml)) errors.push("Backend: le back office charge un script externe");
+if (!/\(api\|admin\)/.test(await read("service-worker.js"))) errors.push("PWA: le service worker public doit ignorer /api et /admin");
+const usersApi = await read("api/_admin/users.js");
+for (const rule of ["assertCanManage", "assertGrantable", "reasonOf", "code: 'stale'", "HISTORY_LIMIT = 25"]) {
+  if (!usersApi.includes(rule)) errors.push(`Accès: règle absente de l’écran des permissions (${rule})`);
+}
 
 if (errors.length) {
   console.error(errors.join("\n"));
