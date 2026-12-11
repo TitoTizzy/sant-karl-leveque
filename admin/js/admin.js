@@ -184,7 +184,7 @@ async function signedOut(message = '') {
 }
 
 async function logout() {
-  if (state.dirty && !confirm('Des modifications ne sont pas enregistrées. Se déconnecter quand même ?')) return;
+  if (state.dirty && !await ask('Des modifications ne sont pas enregistrées. Se déconnecter quand même ?', 'Se déconnecter')) return;
   state.dirty = false;
   try { await request('/api/auth/logout', { method: 'POST' }); } catch { /* déjà déconnecté */ }
   await signedOut('Vous êtes déconnecté.');
@@ -331,12 +331,12 @@ function startApp() {
   renderView(target);
 }
 
-function renderView(id, { keepDirty = false } = {}) {
-  if ($('[data-dialog]').open) closeDialog();
-  if (!keepDirty && state.dirty && state.view !== id && !confirm('Des modifications ne sont pas enregistrées. Quitter cette page ?')) {
+async function renderView(id, { keepDirty = false } = {}) {
+  if (!keepDirty && state.dirty && state.view !== id && !await ask('Des modifications ne sont pas enregistrées. Quitter cette page ?', 'Quitter sans enregistrer')) {
     history.replaceState(null, '', `#${state.view}`);
     return;
   }
+  if ($('[data-dialog]').open) closeDialog();
   if (!keepDirty) state.dirty = false;
   state.view = id;
   if (location.hash.slice(1) !== id) history.replaceState(null, '', `#${id}`);
@@ -476,7 +476,7 @@ async function viewUsers(container) {
   }
 
   async function select(id) {
-    if (state.dirty && id !== selectedId && !confirm('Des modifications ne sont pas enregistrées. Changer de personne ?')) return;
+    if (state.dirty && id !== selectedId && !await ask('Des modifications ne sont pas enregistrées. Changer de personne ?', 'Changer sans enregistrer')) return;
     state.dirty = false;
     selectedId = id;
     renderList();
@@ -500,8 +500,8 @@ async function viewUsers(container) {
 
     const back = h('button', {
       type: 'button', class: 'ghost small back-to-list',
-      onclick: () => {
-        if (state.dirty && !confirm('Des modifications ne sont pas enregistrées. Revenir à la liste ?')) return;
+      onclick: async () => {
+        if (state.dirty && !await ask('Des modifications ne sont pas enregistrées. Revenir à la liste ?', 'Revenir sans enregistrer')) return;
         state.dirty = false; selectedId = null; renderList(); renderEmpty();
       },
     }, '← Toute l’équipe');
@@ -562,7 +562,7 @@ async function viewUsers(container) {
       if (motive.length < 10) { error.textContent = 'Indiquez le motif du changement (10 caractères minimum).'; reason.focus(); return; }
       const permissions = $$('input[name="perm"]', form).filter((i) => i.checked).map((i) => i.value);
       const isActive = $('input[name="is_active"]', form).checked;
-      if (!isActive && person.is_active && !confirm(`Suspendre le compte de ${person.full_name || person.email} ? La personne ne pourra plus se connecter.`)) return;
+      if (!isActive && person.is_active && !await ask(`Suspendre le compte de ${person.full_name || person.email} ? La personne ne pourra plus se connecter.`, 'Suspendre le compte', true)) return;
       await withBusy(form, async () => {
         try {
           await api('/api/admin/users', { method: 'POST', body: { action: 'access', id: person.id, version: person.version, permissions, is_active: isActive, reason: motive } });
@@ -594,7 +594,7 @@ async function viewUsers(container) {
       const motive = reason.value.trim();
       if (motive.length < 10) { error.textContent = 'Indiquez d’abord le motif (10 caractères minimum).'; reason.focus(); return; }
       if (state.dirty) { error.textContent = 'Enregistrez ou annulez d’abord les changements de permissions.'; return; }
-      if (!confirm(question)) return;
+      if (!await ask(question, 'Confirmer', true)) return;
       error.textContent = '';
       try {
         const result = await api('/api/admin/users', { method: 'POST', body: { action, id: person.id, reason: motive } });
@@ -643,6 +643,31 @@ function openDialog(...content) {
   return dialog;
 }
 const closeDialog = () => $('[data-dialog]').close();
+
+/** Confirmation dans la page (pas de fenêtre native du navigateur). Résout true ou false. */
+function ask(question, confirmLabel = 'Confirmer', danger = false) {
+  return new Promise((resolve) => {
+    const dialog = $('[data-dialog]');
+    const wasOpen = dialog.open;
+    const previous = $('[data-dialog-body]', dialog).firstChild;
+    let answered = false;
+    const done = (value) => {
+      if (answered) return;
+      answered = true;
+      dialog.removeEventListener('close', onClose);
+      if (wasOpen && previous) { $('[data-dialog-body]', dialog).replaceChildren(previous); } else { dialog.close(); }
+      resolve(value);
+    };
+    const onClose = () => done(false);
+    const yes = h('button', { type: 'button', class: danger ? 'danger' : 'primary', onclick: () => done(true) }, confirmLabel);
+    const no = h('button', { type: 'button', class: 'ghost', onclick: () => done(false) }, 'Annuler');
+    $('[data-dialog-body]', dialog).replaceChildren(h('div', { class: 'dialog-inner' },
+      h('h2', { id: 'dialog-title', text: 'Confirmation' }), h('p', { text: question }), h('div', { class: 'button-row' }, yes, no)));
+    dialog.addEventListener('close', onClose);
+    if (!dialog.open) dialog.showModal();
+    setTimeout(() => no.focus(), 30);
+  });
+}
 
 function showTemporaryPassword(person, password) {
   const code = h('code', { text: password });
