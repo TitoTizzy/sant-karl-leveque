@@ -182,6 +182,8 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .sidebar-user { font-size: 0.85rem; color: #b9d7ee; margin: 0; overflow-wrap: anywhere; }
 
 .content { padding: clamp(1rem, 3vw, 2rem); max-width: 1180px; outline: none; }
+/* Le focus programmatique sur la zone de contenu (changement de module) ne doit pas dessiner de cadre. */
+.content:focus, .content:focus-visible { box-shadow: none; }
 
 @media (min-width: 1024px) {
   .topbar { display: none; }
