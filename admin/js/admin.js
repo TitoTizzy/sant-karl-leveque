@@ -42,9 +42,11 @@ function h(tag, attrs = {}, ...children) {
   return node;
 }
 
-const formatDate = (value) => (value
-  ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE }).format(new Date(value))
-  : '—');
+const formatDate = (value) => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE }).format(date);
+};
 
 // ----------------------------------------------------------------------------
 // Appels à l'API
@@ -283,11 +285,12 @@ const MODULES = [
   { id: 'accueil', label: 'Accueil', ready: true },
   { id: 'statistiques', label: 'Statistiques', phase: 7, permission: 'voir_statistiques' },
   { group: 'Contenus' },
-  { id: 'actualites', label: 'Actualités', phase: 3, permission: 'gerer_actualites' },
-  { id: 'evenements', label: 'Événements', phase: 3, permission: 'gerer_evenements' },
-  { id: 'galerie', label: 'Galerie et médias', phase: 3, permission: 'gerer_galerie' },
-  { id: 'publications', label: 'Publications', phase: 3, permission: 'gerer_publications' },
-  { id: 'equipe', label: 'Équipe et organigramme', phase: 3, permission: 'gerer_equipe' },
+  { id: 'actualites', label: 'Actualités', ready: true, permission: 'gerer_actualites', content: true },
+  { id: 'evenements', label: 'Événements', ready: true, permission: 'gerer_evenements', content: true },
+  { id: 'publications', label: 'Publications', ready: true, permission: 'gerer_publications', content: true },
+  { id: 'galerie', label: 'Galerie et médias', ready: true, permission: 'gerer_galerie', content: true },
+  { id: 'equipe', label: 'Équipe', ready: true, permission: 'gerer_equipe', content: true },
+  { id: 'organigramme', label: 'Organigramme', ready: true, permission: 'gerer_equipe', content: true },
   { group: 'Relations' },
   { id: 'newsletter', label: 'Newsletter', phase: 5, permission: 'gerer_newsletter' },
   { id: 'dons', label: 'Dons', phase: 6, permission: 'voir_dons' },
@@ -327,9 +330,23 @@ function startApp() {
   showScreen('app');
   renderNav();
   const wanted = location.hash.slice(1);
-  const target = MODULES.find((m) => m.id === wanted && m.ready && can(m.permission)) ? wanted : 'accueil';
-  renderView(target);
+  renderView(routeAllowed(wanted) ? wanted : 'accueil');
 }
+
+/** « actualites » ou « actualites/<id> » : le module doit exister, être prêt et autorisé. */
+function routeAllowed(route) {
+  const [moduleId] = String(route || '').split('/');
+  return MODULES.some((m) => m.id === moduleId && m.ready && can(m.permission));
+}
+
+let contentModule = null;
+const loadContent = () => (contentModule ||= import('./contenus.js?v=5'));
+
+/** Outils partagés avec les modules chargés à la demande. */
+const ctx = {
+  h, api, toast, ask: (...args) => ask(...args), pageHead, state, formatDate,
+  switchInput: (...args) => switchInput(...args), openDialog: (...args) => openDialog(...args), closeDialog: () => closeDialog(),
+};
 
 async function renderView(id, { keepDirty = false } = {}) {
   if (!keepDirty && state.dirty && state.view !== id && !await ask('Des modifications ne sont pas enregistrées. Quitter cette page ?', 'Quitter sans enregistrer')) {
@@ -340,14 +357,29 @@ async function renderView(id, { keepDirty = false } = {}) {
   if (!keepDirty) state.dirty = false;
   state.view = id;
   if (location.hash.slice(1) !== id) history.replaceState(null, '', `#${id}`);
+  const [moduleId, recordId] = id.split('/');
   $$('[data-view]', $('[data-nav]')).forEach((a) => {
-    if (a.dataset.view === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (a.dataset.view === moduleId) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   setMenu(false);
   const container = $('main [data-view]');
   container.replaceChildren();
-  const views = { accueil: viewHome, utilisateurs: viewUsers, compte: viewAccount };
-  (views[id] || viewHome)(container);
+  const module = MODULES.find((m) => m.id === moduleId);
+  if (module?.content) {
+    container.append(h('p', { class: 'muted', role: 'status', text: 'Chargement…' }));
+    try {
+      const content = await loadContent();
+      container.replaceChildren();
+      if (moduleId === 'galerie') await content.viewGallery(container, ctx);
+      else if (recordId) await content.viewEditor(container, ctx, moduleId, recordId);
+      else await content.viewList(container, ctx, moduleId);
+    } catch (error) {
+      container.replaceChildren(h('p', { class: 'notice red', role: 'alert', text: error.message || 'Module indisponible.' }));
+    }
+  } else {
+    const views = { accueil: viewHome, utilisateurs: viewUsers, compte: viewAccount };
+    (views[moduleId] || viewHome)(container);
+  }
   $('#main').focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -795,8 +827,7 @@ function bindShell() {
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') setMenu(false); });
   window.addEventListener('hashchange', () => {
     const id = location.hash.slice(1);
-    const module = MODULES.find((m) => m.id === id && m.ready && can(m.permission));
-    if (module && state.me && !state.locked && id !== state.view) renderView(id);
+    if (routeAllowed(id) && state.me && !state.locked && id !== state.view) renderView(id);
   });
   window.addEventListener('beforeunload', (event) => { if (state.dirty) { event.preventDefault(); event.returnValue = ''; } });
 }

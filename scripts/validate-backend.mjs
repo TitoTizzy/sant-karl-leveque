@@ -27,6 +27,15 @@ const requiredFiles = [
   "api/_auth/pin.js",
   "api/_auth/password.js",
   "api/_admin/users.js",
+  "api/_admin/content.js",
+  "api/_admin/media.js",
+  "api/_admin/translate.js",
+  "api/_lib/content-config.js",
+  "api/_lib/sanitize.js",
+  "admin/js/contenus.js",
+  "scripts/import-content.mjs",
+  "supabase/migrations/202612120001_contenus.sql",
+  "supabase/seeds/import-contenus.sql",
   "admin/js/admin.js",
   "admin/css/admin.css",
   "admin/manifest.webmanifest",
@@ -116,6 +125,15 @@ const usersApi = await read("api/_admin/users.js");
 for (const rule of ["assertCanManage", "assertGrantable", "reasonOf", "code: 'stale'", "HISTORY_LIMIT = 25"]) {
   if (!usersApi.includes(rule)) errors.push(`Accès: règle absente de l’écran des permissions (${rule})`);
 }
+
+// 6. Phase 3 : le HTML saisi est toujours nettoyé côté serveur ; le seed d'import est à jour
+const { sanitizeHtml } = await import(resolve(root, "api/_lib/sanitize.js"));
+for (const attack of ['<img src=x onerror=alert(1)>', '<a href="javascript:alert(1)">x</a>', '<script>alert(1)</script>', '<p onclick="x()">t</p>', '<svg onload=alert(1)>']) {
+  const cleaned = sanitizeHtml(attack);
+  if (/<script|onerror|onload|onclick|javascript:|<img|<svg/i.test(cleaned)) errors.push(`Sécurité: le nettoyage HTML laisse passer ${attack}`);
+}
+const freshSeed = execFileSync(process.execPath, [resolve(root, "scripts/import-content.mjs")], { encoding: "utf8" });
+if (freshSeed.trim() !== (await read("supabase/seeds/import-contenus.sql")).trim()) errors.push("Contenus: supabase/seeds/import-contenus.sql est périmé (npm run import:content)");
 
 if (errors.length) {
   console.error(errors.join("\n"));
