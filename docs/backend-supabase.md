@@ -53,4 +53,4 @@ npm run build
 
 Vérifie la syntaxe, le pré-rendu, les traductions, les liens, les PDF, la syntaxe de l'API, le verrouillage RLS de chaque table et l'absence de secret côté navigateur.
 
-Sur Vercel, aucune construction n'est nécessaire (`vercel-build`) : les pages pré-rendues sont versionnées dans le dépôt.
+Sur Vercel, `npm run vercel-build` (`scripts/vercel-output.mjs`) copie seulement les fichiers publics dans `public/`, le dossier servi par Vercel. Les pages sont déjà pré-rendues dans le dépôt. Le dossier `api/` reste à la racine et devient des fonctions serverless.
