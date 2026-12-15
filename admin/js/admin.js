@@ -283,7 +283,7 @@ function watchActivity() {
 const MODULES = [
   { group: 'Pilotage' },
   { id: 'accueil', label: 'Tableau de bord', ready: true },
-  { id: 'statistiques', label: 'Statistiques', phase: '7b', permission: 'voir_statistiques' },
+  { id: 'statistiques', label: 'Statistiques', ready: true, permission: 'voir_statistiques' },
   { group: 'Contenus' },
   { id: 'actualites', label: 'Actualités', ready: true, permission: 'gerer_actualites', content: true },
   { id: 'evenements', label: 'Événements', ready: true, permission: 'gerer_evenements', content: true },
@@ -340,9 +340,9 @@ function routeAllowed(route) {
 }
 
 let contentModule = null;
-const loadContent = () => (contentModule ||= import('./contenus.js?v=6'));
+const loadContent = () => (contentModule ||= import('./contenus.js?v=7'));
 let pilotageModule = null;
-const loadPilotage = () => (pilotageModule ||= import('./pilotage.js?v=6'));
+const loadPilotage = () => (pilotageModule ||= import('./pilotage.js?v=7'));
 
 /** Outils partagés avec les modules chargés à la demande. */
 const ctx = {
@@ -378,12 +378,13 @@ async function renderView(id, { keepDirty = false } = {}) {
     } catch (error) {
       container.replaceChildren(h('p', { class: 'notice red', role: 'alert', text: error.message || 'Module indisponible.' }));
     }
-  } else if ((moduleId === 'accueil' && can('acces_dashboard')) || moduleId === 'parametres') {
+  } else if ((moduleId === 'accueil' && can('acces_dashboard')) || moduleId === 'parametres' || moduleId === 'statistiques') {
     container.append(h('p', { class: 'muted', role: 'status', text: 'Chargement…' }));
     try {
       const pilotage = await loadPilotage();
       container.replaceChildren();
       if (moduleId === 'parametres') await pilotage.viewSettings(container, ctx);
+      else if (moduleId === 'statistiques') await pilotage.viewStats(container, ctx);
       else await pilotage.viewDashboard(container, ctx);
     } catch (error) {
       container.replaceChildren(h('p', { class: 'notice red', role: 'alert', text: error.message || 'Module indisponible.' }));

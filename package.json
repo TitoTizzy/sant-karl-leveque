@@ -8,7 +8,7 @@
   },
   "scripts": {
     "prerender": "node scripts/enhance-html.mjs",
-    "test": "node scripts/validate-site.mjs && node scripts/validate-backend.mjs",
+    "test": "node scripts/validate-site.mjs && node scripts/validate-backend.mjs && node --test scripts/test-audience.mjs",
     "build": "node --check js/app.js && node --check js/analytics.js && node --check js/translations.js && node --check js/content-data.js && node --check js/institution-data.js && node --check admin/js/admin.js && node --check admin/js/contenus.js && node --check admin/js/pilotage.js && node scripts/enhance-html.mjs && node scripts/validate-site.mjs && node scripts/validate-backend.mjs",
     "optimize:images": "python scripts/optimize-images.py",
     "start": "node scripts/dev-server.mjs",
