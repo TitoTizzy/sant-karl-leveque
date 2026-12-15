@@ -12,12 +12,14 @@
 :root {
   --navy-950: #031d36;
   --navy-900: #06345f;
+  --navy-700: #0c4a7a;
   --blue-700: #076aad;
   --blue-500: #1593d0;
   --blue-600: #0b7fc0;
   --blue-100: #e3f3fc;
   --green-800: #0c6845;
   --green-600: #118659;
+  --green-700: #0e7a4f;
   --green-100: #dcf5e8;
   --ink: #102a43;
   --muted: #5b7083;
@@ -979,4 +981,14 @@ body[data-page="director"] .signature { margin: 0; padding-top: 1.2rem; color: v
 @media (max-width:900px) {
   .detail-shell:has(> .area-aside) > .detail-content { order: 1; }
   .detail-shell:has(> .area-aside) > .area-aside { order: 2; }
+}
+
+/* ===== Phase 4b · Publications et Actions ===== */
+.doc-type { display: inline-block; line-height: 1.5; }
+.doc-card .doc-meta { margin: .35rem 0 0; color: var(--muted); font-size: .95rem; font-weight: 400; line-height: 1.55; }
+.doc-card h3 { margin-bottom: 0; }
+.achievement-list li { min-height: 0; align-items: center; }
+@media (max-width:620px) {
+  .doc-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .doc-actions .btn { width: 100%; min-width: 0; }
 }
