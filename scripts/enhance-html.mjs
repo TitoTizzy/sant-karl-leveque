@@ -5,7 +5,7 @@ import { translations } from "../js/translations.js";
 import { organization, territories, people, executiveOffices, methodology, partners, achievements } from "../js/institution-data.js";
 
 const rootUrl = "https://titotizzy.github.io/sant-karl-leveque/";
-const assetVersion = "20261215-suite-v20";
+const assetVersion = "20261215-suite-v21";
 const socialImages = {
   "pages/mission-vision.html": ["equipe-chantier-urbain.webp", "Action de terrain de Sant Karl Lévêque en Haïti"],
   "pages/about.html": ["nettoyage-rue-tropicale.webp", "Action citoyenne de Sant Karl Lévêque en Haïti"],
@@ -139,7 +139,7 @@ for await (const file of glob(["*.html", "pages/*.html"])) {
   if (file !== "index.html") {
     const page = html.match(/data-page="([^"]+)"/)?.[1] || "home";
     const areaIndex = html.match(/data-area="(\d+)"/)?.[1];
-    const [label, key] = page === "area" ? [translations.fr[areas[Number(areaIndex)][1]], areas[Number(areaIndex)][1]] : (pageLabels[page] || [title, ""]);
+    const [label, key] = page === "area" ? [translations.fr[areas[Number(areaIndex)][1]], areas[Number(areaIndex)][1]] : (pageLabels[page] || [title.replace(/\s+[-–]\s+(SKL|Sant Karl Lévêque)$/, ""), ""]);
     const crumb = `<nav class="breadcrumb" aria-label="Fil d’Ariane" data-i18n-aria-label="breadcrumbLabel"><ol><li><a href="${base}index.html" data-i18n="home">Accueil</a></li><li aria-current="page"${key ? ` data-i18n="${key}"` : ""}>${label}</li></ol></nav>`;
     html = html.replace(/<nav class="breadcrumb"[\s\S]*?<\/nav>/, "").replace("</header>", `</header>${crumb}`);
     const sequence = page === "area" ? sequences[`area-${areaIndex}`] : sequences[page];

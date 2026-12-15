@@ -997,3 +997,13 @@ body[data-page="director"] .signature { margin: 0; padding-top: 1.2rem; color: v
 .donation-hero,.finance-hero { background-position: center 42%; }
 .contact-panel { min-height: 0; }
 .contact-panel > .tag,.contact-panel > span:first-child { justify-self: start; }
+
+/* ===== Phase 4b · Pages légales, 404, hors connexion ===== */
+.section.legal-content > * { width: min(100%,780px); margin-left: max(0px, calc((100% - var(--content)) / 2)); margin-right: auto; }
+.legal-content h2 { margin-top: 2.4rem; margin-bottom: .6rem; padding-top: 2rem; border-top: 1px solid var(--line); font-size: clamp(1.45rem,2.4vw,1.95rem); }
+.legal-content h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.legal-content p { margin-top: 0; color: #2c4154; font-size: 1.04rem; line-height: 1.75; }
+.page-hero > .btn { width: auto; justify-self: start; margin-top: 1.75rem; margin-left: max(0px, calc((100% - var(--content)) / 2)); }
+@media (max-width:620px) {
+  .page-hero > .btn { width: 100%; }
+}

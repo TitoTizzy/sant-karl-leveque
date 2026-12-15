@@ -1,5 +1,5 @@
-import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-suite-v20";
-import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-suite-v20";
+import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-suite-v21";
+import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-suite-v21";
 
 const appUrl = new URL(import.meta.url);
 const assetVersion = appUrl.searchParams.get("v") || "dev";
