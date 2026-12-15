@@ -5,8 +5,9 @@ import { translations } from "../js/translations.js";
 import { organization, territories, people, executiveOffices, methodology, partners, achievements } from "../js/institution-data.js";
 
 const rootUrl = "https://titotizzy.github.io/sant-karl-leveque/";
-const assetVersion = "20261215-accueil-v16";
+const assetVersion = "20261215-qui-v17";
 const socialImages = {
+  "pages/about.html": ["nettoyage-rue-tropicale.webp", "Action citoyenne de Sant Karl Lévêque en Haïti"],
   "pages/equipe.html": ["honneur-citoyen-pensacola.webp", "Équipe et direction de Sant Karl Lévêque"],
   "pages/directeur.html": ["honneur-citoyen-pensacola.webp", "Direction exécutive de Sant Karl Lévêque"],
   "pages/interventions.html": ["equipe-chantier-urbain.webp", "Intervention communautaire de Sant Karl Lévêque"],
@@ -92,7 +93,7 @@ function achievementsMarkup() {
 }
 
 function institutionProfileMarkup() {
-  return `<article><span>${translations.fr.foundedLabel}</span><strong>${organization.founded}</strong></article><article><span>${translations.fr.contactAddress}</span><strong>${organization.address.fr}</strong></article><article><span>${translations.fr.contactEmail}</span><a href="mailto:${organization.email}">${organization.email}</a></article><article><span>${translations.fr.contactHours}</span><strong>${organization.hours.fr}</strong></article>`;
+  return `<article><span>${translations.fr.foundingLabel}</span><strong>${organization.founded}</strong></article><article><span>${translations.fr.contactAddress}</span><strong>${organization.address.fr}</strong></article><article><span>${translations.fr.contactEmail}</span><a href="mailto:${organization.email}">${organization.email}</a></article><article><span>${translations.fr.contactHours}</span><strong>${organization.hours.fr}</strong></article>`;
 }
 
 function docsMarkup(base) {
