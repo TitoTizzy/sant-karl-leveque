@@ -1,5 +1,5 @@
-import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-mission-v19";
-import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-mission-v19";
+import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-suite-v21";
+import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-suite-v21";
 
 const appUrl = new URL(import.meta.url);
 const assetVersion = appUrl.searchParams.get("v") || "dev";
@@ -314,10 +314,16 @@ function renderAreaDetail() {
   const items = details[state.lang] || details.fr;
   target.innerHTML = `
     <div class="detail-shell">
-      <aside class="detail-aside">
-        <span class="detail-number">0${index + 1}</span>
-        <h2>${t(key)}</h2>
-        <p>${description[state.lang] || description.fr}</p>
+      <aside class="detail-aside area-aside">
+        <div class="area-aside-head">
+          <span class="area-aside-icon" aria-hidden="true">${areaIcons[area[0]] || ""}</span>
+          <span class="detail-number">${t("areaCounter").replace("{n}", index + 1).replace("{total}", areas.length)}</span>
+        </div>
+        <nav aria-label="${t("navAreas")}">
+          <ul class="area-switcher">
+            ${areas.map(([, areaKey], areaIndex) => `<li><a href="${areaSlugs[areaIndex]}"${areaIndex === index ? ' aria-current="page"' : ""}>${t(areaKey)}</a></li>`).join("")}
+          </ul>
+        </nav>
       </aside>
       <div class="detail-content">
         <p class="eyebrow">SKL</p>
