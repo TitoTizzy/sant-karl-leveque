@@ -1,5 +1,5 @@
-import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-qui-v17";
-import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-qui-v17";
+import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-heritage-v18";
+import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-heritage-v18";
 
 const appUrl = new URL(import.meta.url);
 const assetVersion = appUrl.searchParams.get("v") || "dev";
@@ -258,6 +258,14 @@ function setLanguage(lang) {
   document.querySelectorAll("[data-i18n]").forEach((node) => {
     const value = t(node.dataset.i18n);
     if (value !== undefined) node.textContent = value;
+  });
+  // Réseaux de l'héritage : sigle en gras, description en texte normal (texte venant des traductions, jamais de HTML)
+  document.querySelectorAll(".legacy-network-list li[data-i18n]").forEach((item) => {
+    const [abbr, ...rest] = item.textContent.split(" — ");
+    if (!rest.length) return;
+    const strong = document.createElement("strong");
+    strong.textContent = abbr;
+    item.replaceChildren(strong, ` — ${rest.join(" — ")}`);
   });
   ["aria-label", "placeholder", "alt", "title"].forEach((attribute) => {
     const dataName = `i18n${attribute.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join("")}`;
