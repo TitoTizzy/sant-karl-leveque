@@ -74,7 +74,8 @@ Une pull request par phase, avec un aperçu Vercel à valider avant de passer à
 | 4. Refonte du site vitrine | Test des trois serifs, nouvelle mise en page, pages d'article, sitemap automatique, contenus lus depuis Supabase |
 | 5. Newsletter | Inscription, désinscription, envoi depuis le back office via Resend |
 | 6. Dons | Stripe + MonCash + NatCash (« Bientôt disponible »), réglages, module Dons |
-| 7. Pilotage | Tableau de bord, Statistiques GA4, notifications push admins, Paramètres, Maintenance |
+| 7a. Pilotage | Tableau de bord, Paramètres (bandeau de maintenance, état des paiements), bilan de santé et réparations sûres |
+| 7b. Pilotage | Statistiques GA4 et notifications push aux administrateurs (après création de la propriété GA4 et des clés) |
 | 8. Domaine | santkarlleveque.com sur Vercel, vérification Resend, adresse canonique et sitemap |
 
 ## 3. Actions à faire par Myrtho (guidées pas à pas le moment venu)

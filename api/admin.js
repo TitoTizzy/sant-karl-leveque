@@ -4,6 +4,9 @@ import usersHandler from './_admin/users.js';
 import contentHandler from './_admin/content.js';
 import mediaHandler from './_admin/media.js';
 import translateHandler from './_admin/translate.js';
+import dashboardHandler from './_admin/dashboard.js';
+import settingsHandler from './_admin/settings.js';
+import maintenanceHandler from './_admin/maintenance.js';
 import { json } from './_lib/http.js';
 
 const ROUTES = {
@@ -11,6 +14,9 @@ const ROUTES = {
   content: contentHandler,
   media: mediaHandler,
   translate: translateHandler,
+  dashboard: dashboardHandler,
+  settings: settingsHandler,
+  maintenance: maintenanceHandler,
 };
 
 export default async function handler(req, res) {
