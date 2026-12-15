@@ -5,8 +5,9 @@ import { translations } from "../js/translations.js";
 import { organization, territories, people, executiveOffices, methodology, partners, achievements } from "../js/institution-data.js";
 
 const rootUrl = "https://titotizzy.github.io/sant-karl-leveque/";
-const assetVersion = "20261215-heritage-v18";
+const assetVersion = "20261215-mission-v19";
 const socialImages = {
+  "pages/mission-vision.html": ["equipe-chantier-urbain.webp", "Action de terrain de Sant Karl Lévêque en Haïti"],
   "pages/about.html": ["nettoyage-rue-tropicale.webp", "Action citoyenne de Sant Karl Lévêque en Haïti"],
   "pages/equipe.html": ["honneur-citoyen-pensacola.webp", "Équipe et direction de Sant Karl Lévêque"],
   "pages/directeur.html": ["honneur-citoyen-pensacola.webp", "Direction exécutive de Sant Karl Lévêque"],
