@@ -232,3 +232,142 @@ export async function viewSettings(container, ctx) {
   mount(settings);
   container.append(slot, paymentsCard(h, settings), healthCard(ctx));
 }
+
+// ----------------------------------------------------------------------------
+// Statistiques (Google Analytics 4, lecture seule)
+// ----------------------------------------------------------------------------
+const PERIODES = [[1, 'Aujourd’hui'], [7, '7 jours'], [30, '30 jours'], [90, '3 mois'], [365, '12 mois']];
+const nf = new Intl.NumberFormat('fr-FR');
+
+function formatKpi(value, format) {
+  if (format === 'pct') return `${nf.format(value)} %`;
+  if (format === 'duree') {
+    const m = Math.floor(value / 60); const s = value % 60;
+    return m ? `${m} min ${String(s).padStart(2, '0')} s` : `${s} s`;
+  }
+  return nf.format(value);
+}
+
+function variation(h, kpi) {
+  if (kpi.previous === null || kpi.previous === undefined) return null;
+  if (!kpi.previous) return kpi.value ? h('span', { class: 'kpi-var', text: 'nouveau' }) : null;
+  const pct = Math.round(((kpi.value - kpi.previous) / kpi.previous) * 100);
+  if (!pct) return h('span', { class: 'kpi-var', text: 'stable' });
+  const good = kpi.inverse ? pct < 0 : pct > 0;
+  return h('span', { class: `kpi-var ${good ? 'up' : 'down'}`, text: `${pct > 0 ? '+' : ''}${pct} %` });
+}
+
+/** Courbe SVG simple (visiteurs + pages vues), accessible par un tableau de résumé. */
+function lineChart(h, serie) {
+  const W = 720; const H = 220; const P = { l: 36, r: 12, t: 12, b: 26 };
+  const n = serie.keys.length;
+  const max = Math.max(1, ...serie.vues, ...serie.visiteurs);
+  const x = (i) => P.l + (n > 1 ? (i * (W - P.l - P.r)) / (n - 1) : (W - P.l - P.r) / 2);
+  const y = (v) => H - P.b - (v / max) * (H - P.t - P.b);
+  const path = (vals) => vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const ns = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs) => { const e = document.createElementNS(ns, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'ga-chart', role: 'img', 'aria-label': 'Évolution des visiteurs et des pages vues' });
+  [0, 0.5, 1].forEach((f) => {
+    const v = Math.round(max * f);
+    svg.append(el('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: 'grid' }));
+    const t = el('text', { x: P.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }); t.textContent = nf.format(v); svg.append(t);
+  });
+  const label = (k) => (serie.horaire ? `${k} h` : `${k.slice(6, 8)}/${k.slice(4, 6)}`);
+  const step = Math.max(1, Math.ceil(n / 8));
+  serie.keys.forEach((k, i) => {
+    if (i !== n - 1 && (i % step || n - 1 - i < step * 0.6)) return;
+    const t = el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle', class: 'axis' }); t.textContent = label(k); svg.append(t);
+  });
+  svg.append(el('path', { d: path(serie.vues), class: 'line views' }));
+  svg.append(el('path', { d: path(serie.visiteurs), class: 'line visitors' }));
+  return h('figure', { class: 'ga-figure' },
+    svg,
+    h('figcaption', { class: 'ga-legend' },
+      h('span', { class: 'key visitors', text: 'Visiteurs' }), h('span', { class: 'key views', text: 'Pages vues' })));
+}
+
+function barList(h, title, items, { limit = 8, format = (v) => nf.format(v) } = {}) {
+  const list = items.slice(0, limit);
+  const max = Math.max(1, ...list.map((i) => i.value));
+  return h('section', { class: 'card ga-list' },
+    h('h2', { text: title }),
+    list.length
+      ? h('ol', {}, list.map((item) => h('li', {},
+        h('div', { class: 'ga-row' }, h('span', { class: 'ga-label', text: item.label }), h('strong', { text: format(item.value) })),
+        h('span', { class: 'ga-bar', style: `width:${Math.max(2, Math.round((item.value / max) * 100))}%`, 'aria-hidden': 'true' }))))
+      : h('p', { class: 'muted', text: 'Pas encore de données pour cette période.' }));
+}
+
+export async function viewStats(container, ctx) {
+  const { h, api, pageHead, formatDate } = ctx;
+  container.append(pageHead('Pilotage', 'Statistiques', 'La fréquentation du site public, d’après Google Analytics. Seuls les visiteurs qui ont accepté la mesure d’audience sont comptés.'));
+  const live = h('p', { class: 'ga-live', role: 'status', 'aria-live': 'polite' });
+  const tabs = h('div', { class: 'ga-periods', role: 'group', 'aria-label': 'Période' });
+  const body = h('div');
+  container.append(h('div', { class: 'ga-toolbar' }, tabs, live), body);
+
+  let current = 30;
+  let liveTimer = null;
+  const stopLive = () => { clearInterval(liveTimer); liveTimer = null; };
+
+  async function refreshLive() {
+    if (!container.isConnected) { stopLive(); return; }
+    try {
+      const d = await api('/api/admin/audience?temps_reel=1');
+      if (d.branche === false || d.error) { live.textContent = ''; return; }
+      live.replaceChildren(h('span', { class: 'ga-dot', 'aria-hidden': 'true' }),
+        `${d.en_ligne} visiteur${d.en_ligne > 1 ? 's' : ''} en ce moment`);
+    } catch { live.textContent = ''; }
+  }
+
+  async function load(days) {
+    current = days;
+    tabs.replaceChildren(...PERIODES.map(([d, label]) => h('button', {
+      type: 'button', class: `chip${d === current ? ' active' : ''}`, 'aria-pressed': String(d === current), text: label, onclick: () => load(d),
+    })));
+    body.replaceChildren(h('p', { class: 'muted', role: 'status', text: 'Chargement des statistiques…' }));
+    let d;
+    try { d = await api(`/api/admin/audience?periode=${days}`); } catch (error) {
+      body.replaceChildren(h('p', { class: 'notice red', role: 'alert', text: error.message }));
+      return;
+    }
+    if (d.branche === false) {
+      body.replaceChildren(h('section', { class: 'card' },
+        h('h2', { text: 'Google Analytics n’est pas encore relié' }),
+        h('p', { text: 'Il manque l’identifiant de la propriété (GA_PROPERTY_ID) ou la clé du compte de service (GA_CREDENTIALS) dans les réglages Vercel. Les statistiques apparaîtront ici dès qu’ils seront en place.' })));
+      stopLive();
+      return;
+    }
+    if (d.error) {
+      body.replaceChildren(h('p', { class: 'notice amber', role: 'alert', text: d.error }));
+      return;
+    }
+    body.replaceChildren(
+      h('div', { class: 'kpi-grid' }, d.kpis.map((k) => h('div', { class: 'card kpi' },
+        h('span', { class: 'kpi-label', text: k.label }),
+        h('strong', { text: formatKpi(k.value, k.format) }),
+        h('div', { class: 'kpi-foot' }, variation(h, k), k.hint ? h('span', { class: 'fine', text: k.hint }) : null)))),
+      h('section', { class: 'card' }, h('h2', { text: `Évolution · ${d.libelle}` }), lineChart(h, d.serie)),
+      h('section', { class: 'card ga-pages' },
+        h('h2', { text: 'Pages les plus vues' }),
+        d.pages.length ? h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Page' }), h('th', { scope: 'col', class: 'num', text: 'Vues' }), h('th', { scope: 'col', class: 'num', text: 'Visiteurs' }), h('th', { scope: 'col', class: 'num', text: 'Temps moyen' }))),
+          h('tbody', {}, d.pages.slice(0, 15).map((p) => h('tr', {},
+            h('td', {}, h('span', { class: 'ga-title', text: p.titre || p.chemin }), h('span', { class: 'fine', text: p.chemin })),
+            h('td', { class: 'num', text: nf.format(p.vues) }),
+            h('td', { class: 'num', text: nf.format(p.visiteurs) }),
+            h('td', { class: 'num', text: formatKpi(p.temps_moyen, 'duree') }))))))
+          : h('p', { class: 'muted', text: 'Pas encore de données pour cette période.' })),
+      h('div', { class: 'ga-lists' },
+        barList(h, 'D’où viennent les visiteurs', d.canaux),
+        barList(h, 'Pays', d.pays),
+        barList(h, 'Appareils', d.appareils),
+        barList(h, 'Langue du navigateur', d.langues),
+        barList(h, 'Pages d’arrivée', d.entrees),
+        barList(h, 'Sites et sources', d.sources)),
+      h('p', { class: 'fine', text: `Données Google Analytics, mises à jour ${formatDate(d.maj)}. Google peut mettre jusqu’à 24 à 48 heures à consolider les chiffres.` }));
+    if (!liveTimer) { refreshLive(); liveTimer = setInterval(refreshLive, 60_000); }
+  }
+  load(current);
+}
