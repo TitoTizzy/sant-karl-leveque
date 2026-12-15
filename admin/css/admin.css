@@ -377,3 +377,33 @@ details.card summary { margin: 0; }
   padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
 }
 @media (min-width: 1024px) { .sticky-actions { margin: 1rem -2.6rem 0; padding: 0.9rem 2.6rem; } }
+
+/* ===== Phase 7 · Tableau de bord, paramètres, bilan de santé ===== */
+.dash-alerts .notice { margin: 0 0 0.6rem; }
+.dash-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: 1rem; }
+.dash-grid .card { margin-bottom: 0; }
+.dash-card { display: grid; align-content: start; gap: 0.75rem; }
+.dash-card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.dash-card-head h2 { margin: 0; font-size: 1.05rem; }
+.dash-card-head .link { min-height: 44px; display: inline-flex; align-items: center; }
+.stats { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.stat strong { display: block; font-size: 1.9rem; line-height: 1.1; color: var(--navy-950); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.84rem; color: var(--muted); }
+.dash-foot { margin: 0; padding-top: 0.7rem; border-top: 1px solid var(--line); }
+.activity-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.activity-list li { padding: 0.75rem 0 0.75rem 0.85rem; border-left: 3px solid var(--line-strong); border-bottom: 1px solid var(--line); }
+.activity-list li:last-child { border-bottom: 0; }
+.activity-list li.activity-attention { border-left-color: #e0a800; }
+.activity-list li.activity-erreur { border-left-color: var(--red-700); }
+.activity-list p { margin: 0.3rem 0 0; }
+.activity-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; font-size: 0.84rem; color: var(--muted); }
+.activity-meta time { font-weight: 650; color: var(--ink-2); }
+.maintenance-fields { display: grid; gap: 0 1rem; }
+@media (min-width: 900px) { .maintenance-fields { grid-template-columns: repeat(3, 1fr); } }
+.settings-list, .health-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.settings-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 52px; padding: 0.6rem 0.9rem; border-top: 1px solid var(--line); }
+.settings-list li:first-child, .health-list li:first-child { border-top: 0; }
+.health-list li { padding: 0.85rem 0.95rem; border-top: 1px solid var(--line); }
+.health-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.health-list p { margin: 0.35rem 0 0; color: var(--ink-2); font-size: 0.92rem; }
+.health-list button { margin-top: 0.6rem; }

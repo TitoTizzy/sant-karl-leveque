@@ -16,6 +16,7 @@ let { news, documents, documentMetadata, gallery } = contentData;
 let { people, executiveOffices } = institutionData;
 let events = [];
 let remoteContent = false;
+let maintenance = null;
 
 /** Charge les contenus publiés (Vercel). Sur GitHub Pages ou hors connexion, les contenus intégrés restent. */
 async function loadRemoteContent() {
@@ -35,6 +36,7 @@ async function loadRemoteContent() {
       executiveOffices = data.organization.map((position) => [position.code, position.title, position.holder, position.tier]);
     }
     if (Array.isArray(data.events)) events = data.events;
+    if (data.maintenance?.enabled) maintenance = data.maintenance;
     remoteContent = true;
   } catch {
     // contenus intégrés conservés
@@ -246,6 +248,24 @@ function updateLanguageUrls() {
     link.href = url.href;
   });
   document.querySelector('meta[property="og:locale"]')?.setAttribute("content", state.lang === "fr" ? "fr_HT" : state.lang === "ht" ? "ht_HT" : "en_US");
+}
+
+/** Bandeau « site en maintenance », réglé depuis le back office (texte seul, jamais de HTML). */
+function renderMaintenance() {
+  let banner = document.querySelector("[data-maintenance-banner]");
+  if (!maintenance?.enabled) { banner?.remove(); return; }
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.className = "maintenance-banner";
+    banner.setAttribute("role", "status");
+    banner.dataset.maintenanceBanner = "";
+    const header = document.querySelector("[data-site-header]");
+    if (header) header.after(banner); else document.body.prepend(banner);
+  }
+  const message = maintenance.message?.[state.lang] || maintenance.message?.fr || t("maintenanceDefault");
+  const label = document.createElement("strong");
+  label.textContent = t("maintenanceLabel");
+  banner.replaceChildren(label, document.createTextNode(` ${message}`));
 }
 
 function setLanguage(lang) {
@@ -584,6 +604,7 @@ function renderInstitutionProfile() {
 }
 
 function renderAll() {
+  renderMaintenance();
   renderAreas();
   renderAreaDetail();
   renderEvents();

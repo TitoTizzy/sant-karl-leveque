@@ -2,6 +2,7 @@
 // Mis en cache par le CDN de Vercel (1 min, puis 10 min servi en arrière-plan pendant le renouvellement).
 // Si l'appel échoue, le site garde les contenus intégrés à ses fichiers : rien ne casse.
 import { getServiceClient } from '../_lib/supabase.js';
+import { normalizeMaintenance } from '../_lib/site-settings.js';
 import { publicUrl } from '../_lib/content-config.js';
 import { json, methodGuard, handleError } from '../_lib/http.js';
 
@@ -136,9 +137,14 @@ export async function loadPublished(supabase) {
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'GET')) return;
   try {
-    const payload = await loadPublished(getServiceClient());
+    const supabase = getServiceClient();
+    const [payload, maintenance] = await Promise.all([
+      loadPublished(supabase),
+      supabase.from('site_settings').select('value').eq('setting_key', 'maintenance').eq('is_public', true).maybeSingle()
+        .then(({ data }) => normalizeMaintenance(data?.value), () => normalizeMaintenance(null)),
+    ]);
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
-    return json(res, 200, { ok: true, generated_at: new Date().toISOString(), ...payload });
+    return json(res, 200, { ok: true, generated_at: new Date().toISOString(), ...payload, maintenance: maintenance.enabled ? maintenance : { enabled: false } });
   } catch (error) {
     res.setHeader('Cache-Control', 'no-store');
     return handleError(res, error, 'Contenus momentanément indisponibles.');

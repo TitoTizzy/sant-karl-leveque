@@ -1007,3 +1007,7 @@ body[data-page="director"] .signature { margin: 0; padding-top: 1.2rem; color: v
 @media (max-width:620px) {
   .page-hero > .btn { width: 100%; }
 }
+
+/* ===== Phase 7 · Bandeau de maintenance ===== */
+.maintenance-banner { position: relative; z-index: 40; padding: .8rem var(--gutter); color: #4a3300; background: #fff4d6; border-bottom: 1px solid #f0d58a; font-size: .95rem; line-height: 1.5; text-align: center; }
+.maintenance-banner strong { margin-right: .25rem; color: #3a2800; }

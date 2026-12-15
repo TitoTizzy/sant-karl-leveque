@@ -282,8 +282,8 @@ function watchActivity() {
 // ----------------------------------------------------------------------------
 const MODULES = [
   { group: 'Pilotage' },
-  { id: 'accueil', label: 'Accueil', ready: true },
-  { id: 'statistiques', label: 'Statistiques', phase: 7, permission: 'voir_statistiques' },
+  { id: 'accueil', label: 'Tableau de bord', ready: true },
+  { id: 'statistiques', label: 'Statistiques', phase: '7b', permission: 'voir_statistiques' },
   { group: 'Contenus' },
   { id: 'actualites', label: 'Actualités', ready: true, permission: 'gerer_actualites', content: true },
   { id: 'evenements', label: 'Événements', ready: true, permission: 'gerer_evenements', content: true },
@@ -296,7 +296,7 @@ const MODULES = [
   { id: 'dons', label: 'Dons', phase: 6, permission: 'voir_dons' },
   { group: 'Administration' },
   { id: 'utilisateurs', label: 'Utilisateurs et permissions', ready: true, permission: 'gerer_utilisateurs' },
-  { id: 'parametres', label: 'Paramètres et maintenance', phase: 7, permission: 'gerer_parametres' },
+  { id: 'parametres', label: 'Paramètres et maintenance', ready: true, permission: 'gerer_parametres' },
   { id: 'compte', label: 'Mon compte', ready: true },
 ];
 
@@ -340,11 +340,13 @@ function routeAllowed(route) {
 }
 
 let contentModule = null;
-const loadContent = () => (contentModule ||= import('./contenus.js?v=5'));
+const loadContent = () => (contentModule ||= import('./contenus.js?v=6'));
+let pilotageModule = null;
+const loadPilotage = () => (pilotageModule ||= import('./pilotage.js?v=6'));
 
 /** Outils partagés avec les modules chargés à la demande. */
 const ctx = {
-  h, api, toast, ask: (...args) => ask(...args), pageHead, state, formatDate,
+  h, api, toast, ask: (...args) => ask(...args), pageHead, state, formatDate, can: (...args) => can(...args),
   switchInput: (...args) => switchInput(...args), openDialog: (...args) => openDialog(...args), closeDialog: () => closeDialog(),
 };
 
@@ -373,6 +375,16 @@ async function renderView(id, { keepDirty = false } = {}) {
       if (moduleId === 'galerie') await content.viewGallery(container, ctx);
       else if (recordId) await content.viewEditor(container, ctx, moduleId, recordId);
       else await content.viewList(container, ctx, moduleId);
+    } catch (error) {
+      container.replaceChildren(h('p', { class: 'notice red', role: 'alert', text: error.message || 'Module indisponible.' }));
+    }
+  } else if ((moduleId === 'accueil' && can('acces_dashboard')) || moduleId === 'parametres') {
+    container.append(h('p', { class: 'muted', role: 'status', text: 'Chargement…' }));
+    try {
+      const pilotage = await loadPilotage();
+      container.replaceChildren();
+      if (moduleId === 'parametres') await pilotage.viewSettings(container, ctx);
+      else await pilotage.viewDashboard(container, ctx);
     } catch (error) {
       container.replaceChildren(h('p', { class: 'notice red', role: 'alert', text: error.message || 'Module indisponible.' }));
     }
