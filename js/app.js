@@ -1,5 +1,5 @@
-import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-accueil-v16";
-import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-accueil-v16";
+import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-qui-v17";
+import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-qui-v17";
 
 const appUrl = new URL(import.meta.url);
 const assetVersion = appUrl.searchParams.get("v") || "dev";
@@ -562,7 +562,7 @@ function renderAchievements() {
 function renderInstitutionProfile() {
   document.querySelectorAll('[data-render="institution-profile"]').forEach((target) => {
     target.innerHTML = `
-      <article><span>${t("foundedLabel")}</span><strong>${organization.founded}</strong></article>
+      <article><span>${t("foundingLabel")}</span><strong>${organization.founded}</strong></article>
       <article><span>${t("contactAddress")}</span><strong>${localize(organization.address)}</strong></article>
       <article><span>${t("contactEmail")}</span><a href="mailto:${organization.email}">${organization.email}</a></article>
       <article><span>${t("contactHours")}</span><strong>${localize(organization.hours)}</strong></article>`;

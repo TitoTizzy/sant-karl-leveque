@@ -235,7 +235,7 @@ h3 { margin: 0 0 .45rem; color: var(--navy-900); font-size: 1.08rem; line-height
 .section > :not(.section-heading),.section-heading,.page-hero > * { width: min(100%,var(--content)); margin-left: auto; margin-right: auto; }
 .page-hero { position: relative; isolation: isolate; min-height: 465px; padding-top: clamp(8rem,13vw,11rem); color: #fff; background: linear-gradient(110deg,rgba(3,29,54,.97),rgba(6,70,112,.88)),url("../assets/skl-logo.png") center 45%/cover no-repeat; overflow: hidden; }
 .page-hero { background-size: cover; background-repeat: no-repeat; }
-body[data-page="about"] .page-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,45,77,.91) 46%,rgba(3,45,77,.55) 72%,rgba(3,29,54,.3) 100%),url("../assets/photos-4k/discours-sceau-miami.webp"); background-position: center 34%; }
+body[data-page="about"] .page-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,45,77,.91) 46%,rgba(3,45,77,.55) 72%,rgba(3,29,54,.3) 100%),url("../assets/photos-4k/nettoyage-rue-tropicale.webp"); background-position: center 42%; }
 body[data-page="mission"] .page-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,45,77,.91) 46%,rgba(3,45,77,.55) 72%,rgba(3,29,54,.3) 100%),url("../assets/photos-4k/discours-podium-miami.webp"); background-position: center 31%; }
 body[data-page="director"] .page-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,45,77,.91) 46%,rgba(3,45,77,.55) 72%,rgba(3,29,54,.3) 100%),url("../assets/photos-4k/allocution-officielle-miami.webp"); background-position: center 30%; }
 body[data-page="team"] .page-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,45,77,.91) 46%,rgba(3,45,77,.55) 72%,rgba(3,29,54,.3) 100%),url("../assets/photos-4k/honneur-citoyen-pensacola.webp"); background-position: center 36%; }
@@ -867,4 +867,25 @@ body[data-page="home"] .section { padding-block: clamp(3.75rem,6.5vw,6.25rem); }
 /* Pied de page : un lien par ligne sur tablette et téléphone */
 @media (max-width:900px) {
   .site-footer nav { display: grid; justify-items: start; gap: .1rem; }
+}
+
+/* ===== Phase 4b · Qui nous sommes ===== */
+.index-card { display: grid; align-content: start; padding-right: clamp(4.5rem,7vw,5.5rem); }
+.index-card .index-icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 1.25rem; color: #fff; background: linear-gradient(135deg,var(--blue-700),var(--blue-500)); border-radius: 14px; box-shadow: 0 10px 22px rgba(7,106,173,.2); }
+.index-card:nth-child(2n) .index-icon { background: linear-gradient(135deg,var(--green-600),var(--green-800)); box-shadow: 0 10px 22px rgba(17,134,89,.2); }
+.index-card .index-icon svg { width: 26px; height: 26px; }
+.index-card > .index-number { margin-bottom: .55rem; }
+.index-card h3 { font-family: var(--font-display); font-weight: 600; }
+.index-card::after { content: ""; right: clamp(1.2rem,2.4vw,1.75rem); bottom: clamp(1.2rem,2.4vw,1.75rem); width: 42px; height: 42px; border-radius: 50%; background: rgba(227,243,252,.9) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23076aad' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/20px no-repeat; border: 1px solid rgba(7,106,173,.14); transition: transform 220ms var(--ease), background-color 220ms var(--ease); }
+.index-card:hover::after { transform: translateX(4px); background-color: #fff; }
+.institutional-facts article { align-content: start; gap: .5rem; min-height: 0; }
+.institutional-facts strong,.institutional-facts a { margin-top: 0; }
+@media (max-width:620px) {
+  .index-card { padding-right: 4.25rem; }
+  .index-card::after { right: 1rem; bottom: 1rem; width: 38px; height: 38px; }
+  .institutional-facts article { padding: 1.1rem 1.2rem; }
+}
+/* Pied de page : la colonne Ressources aussi, un lien par ligne */
+@media (max-width:900px) {
+  .site-footer > div:has(> h3) { display: grid; justify-items: start; gap: .1rem; }
 }
