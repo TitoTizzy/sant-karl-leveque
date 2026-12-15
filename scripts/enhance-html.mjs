@@ -19,10 +19,10 @@ const socialImages = {
   "pages/sante-communautaire.html": ["equipe-chantier-urbain.webp", "Action de santé communautaire"],
   "pages/actions.html": ["operation-nettoyage-soleil.webp", "Action communautaire menée par Sant Karl Lévêque"],
   "pages/publications.html": ["allocution-officielle-miami.webp", "Publications et prises de position de Sant Karl Lévêque"],
-  "pages/contact.html": ["discours-podium-miami.webp", "Prise de parole institutionnelle de Sant Karl Lévêque"],
-  "pages/soutenir.html": ["discours-podium-miami.webp", "Soutenir les actions de Sant Karl Lévêque"],
-  "pages/donation.html": ["discours-podium-miami.webp", "Faire un don à Sant Karl Lévêque"],
-  "pages/contact-finance.html": ["allocution-officielle-miami.webp", "Contacter le service financier de Sant Karl Lévêque"]
+  "pages/contact.html": ["equipe-chantier-urbain.webp", "Action de terrain de Sant Karl Lévêque en Haïti"],
+  "pages/soutenir.html": ["rassemblement-rue-urbaine.webp", "Soutenir les actions de Sant Karl Lévêque"],
+  "pages/donation.html": ["rassemblement-rue-urbaine.webp", "Faire un don à Sant Karl Lévêque"],
+  "pages/contact-finance.html": ["travaux-routiers.webp", "Contacter le service financier de Sant Karl Lévêque"]
 };
 const pageLabels = {
   home: ["Accueil", "home"], about: ["Qui nous sommes", "navWho"], heritage: ["Notre héritage", "navHeritage"],

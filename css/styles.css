@@ -306,8 +306,8 @@ body[data-page="news"] .page-hero { background-image: linear-gradient(100deg,rgb
 .contact-panel a { width: fit-content; margin-top: .5rem; color: var(--blue-700); overflow-wrap: anywhere; }
 
 .support-actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.75rem; }
-.donation-hero,.finance-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,55,87,.91) 52%,rgba(3,45,77,.54) 100%),url("../assets/photos-4k/discours-podium-miami.webp"); background-position: center 38%; }
-.finance-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,55,87,.91) 52%,rgba(3,45,77,.54) 100%),url("../assets/photos-4k/allocution-officielle-miami.webp"); }
+.donation-hero,.finance-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,55,87,.91) 52%,rgba(3,45,77,.54) 100%),url("../assets/photos-4k/rassemblement-rue-urbaine.webp"); background-position: center 38%; }
+.finance-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,55,87,.91) 52%,rgba(3,45,77,.54) 100%),url("../assets/photos-4k/travaux-routiers.webp"); }
 .donation-section { background: linear-gradient(180deg,rgba(231,247,249,.7),rgba(255,255,255,.95)); }
 .donation-notice { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 1rem; align-items: start; padding: 1.3rem 1.45rem; color: var(--navy-900); background: rgba(255,255,255,.78); border: 1px solid rgba(7,106,173,.16); border-radius: var(--radius); box-shadow: var(--shadow-sm); backdrop-filter: blur(16px); }
 .donation-notice h2 { margin: 0 0 .35rem; font-size: clamp(1.15rem,1.8vw,1.45rem); }
@@ -992,3 +992,8 @@ body[data-page="director"] .signature { margin: 0; padding-top: 1.2rem; color: v
   .doc-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .doc-actions .btn { width: 100%; min-width: 0; }
 }
+
+/* ===== Phase 4b · Contact, Soutenir, Don ===== */
+.donation-hero,.finance-hero { background-position: center 42%; }
+.contact-panel { min-height: 0; }
+.contact-panel > .tag,.contact-panel > span:first-child { justify-self: start; }
