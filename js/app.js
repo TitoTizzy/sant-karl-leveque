@@ -1,5 +1,6 @@
-import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-suite-v21";
-import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-suite-v21";
+import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-mesure-v22";
+import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-mesure-v22";
+import { initConsent, renderConsentTexts } from "./analytics.js?v=20261215-mesure-v22";
 
 const appUrl = new URL(import.meta.url);
 const assetVersion = appUrl.searchParams.get("v") || "dev";
@@ -605,6 +606,7 @@ function renderInstitutionProfile() {
 
 function renderAll() {
   renderMaintenance();
+  renderConsentTexts();
   renderAreas();
   renderAreaDetail();
   renderEvents();
@@ -1094,6 +1096,7 @@ function initializeApp() {
     select.addEventListener("change", (event) => setLanguage(event.target.value));
   });
   setLanguage(initialLanguage);
+  initConsent(t);
   enhanceInterface();
   if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
     const base = document.body.dataset.base || "";

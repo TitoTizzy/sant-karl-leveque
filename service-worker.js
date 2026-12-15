@@ -7,6 +7,7 @@ const CORE = [
   "./manifest.webmanifest",
   `./css/styles.css?v=${VERSION}`,
   `./js/app.js?v=${VERSION}`,
+  `./js/analytics.js?v=${VERSION}`,
   `./js/translations.js?v=${VERSION}`,
   `./js/content-data.js?v=${VERSION}`,
   `./js/institution-data.js?v=${VERSION}`,
@@ -48,6 +49,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   // L'API et le back office ne passent jamais par le cache du site public.
   if (url.origin === self.location.origin && /^\/(api|admin)(\/|$)/.test(url.pathname)) return;
+  // La mesure d'audience (Google) n'est jamais mise en cache : configuration toujours à jour.
+  if (/(^|\.)(googletagmanager|google-analytics|analytics\.google)\.com$/.test(url.hostname)) return;
   const isCodeAsset = url.origin === self.location.origin && ["script", "style", "worker"].includes(event.request.destination);
   const isRangeRequest = event.request.headers.has("range");
 
