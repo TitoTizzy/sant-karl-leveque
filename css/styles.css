@@ -1,3 +1,14 @@
+/* Polices auto-hébergées (licence SIL Open Font License, voir assets/fonts/) :
+   Newsreader pour les grands titres, Inter pour tout le reste. */
+@font-face { font-family: "Newsreader"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/newsreader-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Newsreader"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/newsreader-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Newsreader"; font-style: italic; font-weight: 500; font-display: swap; src: url("../assets/fonts/newsreader-latin-500-italic.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("../assets/fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 700; font-display: swap; src: url("../assets/fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 800 900; font-display: swap; src: url("../assets/fonts/inter-latin-800-normal.woff2") format("woff2"); }
+
 :root {
   --navy-950: #031d36;
   --navy-900: #06345f;
@@ -17,6 +28,8 @@
   --content: 1480px;
   --gutter: clamp(1rem, 4vw, 4.5rem);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-sans: Inter, "Segoe UI", Arial, sans-serif;
+  --font-display: Newsreader, Georgia, "Times New Roman", serif;
 }
 
 * { box-sizing: border-box; }
@@ -25,7 +38,7 @@ body {
   margin: 0;
   color: var(--ink);
   background: #fff;
-  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.65;
   overflow-x: hidden;
 }
@@ -198,8 +211,8 @@ main { display: block; }
 .eyebrow { display: inline-flex; align-items: center; gap: .55rem; margin: 0 0 .9rem; color: var(--green-800); font-size: .78rem; font-weight: 850; text-transform: uppercase; letter-spacing: 0; }
 .eyebrow::before { content: ""; width: 24px; height: 2px; background: currentColor; }
 h1,h2,h3,p { overflow-wrap: anywhere; }
-h1 { margin: 0; color: var(--navy-900); font-size: clamp(3rem,5.7vw,6.25rem); font-weight: 850; line-height: .98; letter-spacing: 0; }
-h2 { margin: 0; color: var(--navy-900); font-size: clamp(2rem,3.5vw,3.7rem); font-weight: 820; line-height: 1.05; letter-spacing: 0; }
+h1 { margin: 0; color: var(--navy-900); font-family: var(--font-display); font-size: clamp(2.8rem,5.4vw,5.9rem); font-weight: 600; line-height: 1.02; letter-spacing: -0.012em; }
+h2 { margin: 0; color: var(--navy-900); font-family: var(--font-display); font-size: clamp(2rem,3.4vw,3.5rem); font-weight: 600; line-height: 1.08; letter-spacing: -0.01em; }
 h3 { margin: 0 0 .45rem; color: var(--navy-900); font-size: 1.08rem; line-height: 1.3; }
 .hero-content > p:not(.eyebrow), .page-hero p:not(.eyebrow) { max-width: 720px; margin: 1.35rem 0 0; color: var(--muted); font-size: clamp(1.02rem,1.4vw,1.2rem); line-height: 1.65; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.7rem; }
@@ -229,7 +242,7 @@ body[data-page="team"] .page-hero { background-image: linear-gradient(100deg,rgb
 body[data-page="areas"] .page-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,45,77,.91) 46%,rgba(3,45,77,.55) 72%,rgba(3,29,54,.3) 100%),url("../assets/photos-4k/travaux-routiers.webp"); background-position: center 50%; }
 body[data-page="news"] .page-hero { background-image: linear-gradient(100deg,rgba(3,29,54,.98) 0%,rgba(3,45,77,.91) 46%,rgba(3,45,77,.55) 72%,rgba(3,29,54,.3) 100%),url("../assets/photos-4k/nettoyage-citoyen.webp"); background-position: center 46%; }
 .page-hero::after { content: ""; position: absolute; z-index: -1; right: -8rem; bottom: -14rem; width: 38rem; height: 38rem; border: 1px solid rgba(255,255,255,.14); border-radius: 50%; box-shadow: 0 0 0 5rem rgba(255,255,255,.025),0 0 0 10rem rgba(255,255,255,.02); }
-.page-hero .eyebrow { color: #8be1b8; } .page-hero h1 { max-width: 1100px; color: #fff; font-size: clamp(2.8rem,6vw,5.8rem); } .page-hero p:not(.eyebrow) { color: rgba(255,255,255,.75); }
+.page-hero .eyebrow { color: #8be1b8; } .page-hero h1 { max-width: 1100px; margin-left: max(0px, calc((100% - var(--content)) / 2)); margin-right: auto; color: #fff; font-size: clamp(2.8rem,6vw,5.8rem); text-wrap: balance; } .page-hero p:not(.eyebrow) { color: rgba(255,255,255,.75); }
 .section-heading { max-width: var(--content); margin-bottom: 2.4rem; } .section-heading h2 { max-width: 920px; }
 .split-heading { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; }
 .muted-section { position: relative; background: linear-gradient(130deg,rgba(232,246,251,.92),rgba(239,249,244,.78)); border-top: 1px solid rgba(7,106,173,.07); border-bottom: 1px solid rgba(7,106,173,.07); }
@@ -365,7 +378,7 @@ body[data-page="news"] .page-hero { background-image: linear-gradient(100deg,rgb
 .director-band { display: grid; grid-template-columns: minmax(230px,.38fr) minmax(0,1fr); gap: clamp(2rem,5vw,6rem); align-items: start; width: 100%!important; max-width: none!important; padding: clamp(4rem,7vw,7rem) var(--gutter); color: #fff; background: linear-gradient(105deg,rgba(3,29,54,.98),rgba(6,74,117,.94)),url("../assets/skl-logo.png") center/cover no-repeat; overflow: clip; }
 .director-band > *:first-child { justify-self: end; } .director-band > *:last-child { max-width: 930px; }
 .director-band h2,.director-band .eyebrow,.director-band blockquote { color: #fff; } .director-band .eyebrow { color: #8be1b8; }
-.director-band blockquote { margin: 0; font-size: clamp(1.4rem,2.6vw,2.35rem); font-weight: 740; line-height: 1.25; } .director-band .text-link { color: #98e8c2; }
+.director-band blockquote { margin: 0; font-family: var(--font-display); font-style: italic; font-size: clamp(1.5rem,2.7vw,2.45rem); font-weight: 500; line-height: 1.28; } .director-band .text-link { color: #98e8c2; }
 .director-message { display: grid; gap: .35rem; }
 .director-message h2 { margin-bottom: 1rem; }
 .director-question { margin: 1.25rem 0; padding: clamp(1.3rem,2.5vw,2rem); background: rgba(255,255,255,.09); border: 1px solid rgba(139,225,184,.28); border-left: 4px solid #8be1b8; border-radius: 6px; backdrop-filter: blur(14px); }
@@ -758,3 +771,37 @@ body[data-page="news"] .page-hero { background-image: linear-gradient(100deg,rgb
   .org-person { position: static; margin-top: .8rem; opacity: 1; transform: none; }
   .org-node { min-height: 190px; }
 }
+
+/* ===== Phase 4a : contenus du back office, articles, événements ===== */
+.news-card.has-cover .news-thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.news-card.has-cover .news-thumb::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,29,54,0) 40%, rgba(3,29,54,.72) 100%); }
+.news-card.has-cover .news-thumb .tag { position: relative; z-index: 1; }
+.news-card h3 a { color: inherit; text-decoration: none; }
+.news-card h3 a::after { content: ""; position: absolute; inset: 0; }
+.news-card h3 a:focus-visible { outline: none; }
+.news-card:has(h3 a:focus-visible) { box-shadow: 0 0 0 3px #ffd34d, 0 0 0 5px var(--navy-950); }
+.news-body .text-link { position: relative; display: inline-block; margin-top: .4rem; }
+
+.events-section .section-heading { margin-bottom: 1.4rem; }
+.event-grid { display: grid; gap: clamp(.9rem,1.5vw,1.35rem); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.event-card { padding: 1.35rem 1.4rem; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--green-600); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.event-card h3 { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; }
+.event-card p { margin: .35rem 0 0; color: var(--muted); }
+.event-date { color: var(--green-800) !important; font-weight: 700; font-size: .9rem; }
+.event-date::first-letter { text-transform: uppercase; }
+.event-place { font-weight: 600; color: var(--ink) !important; }
+
+.article-page { padding-top: 0; }
+.article-hero { padding-bottom: 1.5rem; }
+.article-hero h1 { max-width: 22ch; }
+.article-date { font-size: .95rem !important; }
+.article-cover { margin: 0 auto 2rem; max-width: min(1100px, 100%); }
+.article-cover img { display: block; width: 100%; max-height: 560px; object-fit: cover; border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.article-body { max-width: 72ch; margin: 0 auto; font-size: clamp(1.03rem, 1.2vw, 1.14rem); line-height: 1.78; color: var(--ink); }
+.article-body > * + * { margin-top: 1.1em; }
+.article-body h2 { font-size: clamp(1.5rem, 2.2vw, 2rem); margin-top: 1.8em; }
+.article-body h3 { font-size: 1.2rem; margin-top: 1.5em; }
+.article-body blockquote { margin: 1.6em 0; padding: .2em 0 .2em 1.2em; border-left: 3px solid var(--green-600); font-family: var(--font-display); font-style: italic; font-size: 1.25em; color: var(--navy-900); }
+.article-body a { color: var(--blue-700); }
+.article-body ul, .article-body ol { padding-left: 1.3em; }
+.article-back { max-width: 72ch; margin: 2.5rem auto 0; }

@@ -1,6 +1,7 @@
 // Construction Vercel : copie uniquement les fichiers publics du site dans public/.
 // Les pages sont déjà pré-rendues dans le dépôt ; rien n'est généré ici.
 // Le dossier api/ reste à la racine : Vercel en fait des fonctions serverless.
+// sitemap.xml n'est pas copié : /sitemap.xml est généré par l'API (pages + actualités publiées).
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -9,7 +10,7 @@ const out = resolve(root, "public");
 
 const PUBLIC_ENTRIES = [
   "index.html", "404.html", "offline.html",
-  "manifest.webmanifest", "robots.txt", "sitemap.xml", "service-worker.js",
+  "manifest.webmanifest", "robots.txt", "service-worker.js",
   "pages", "css", "js", "assets", "admin"
 ];
 

@@ -27,6 +27,12 @@ const requiredFiles = [
   "api/_auth/pin.js",
   "api/_auth/password.js",
   "api/_admin/users.js",
+  "api/public.js",
+  "api/_public/content.js",
+  "api/_public/article.js",
+  "api/_public/sitemap.js",
+  "assets/fonts/newsreader-latin-600-normal.woff2",
+  "assets/fonts/inter-latin-400-normal.woff2",
   "api/_admin/content.js",
   "api/_admin/media.js",
   "api/_admin/translate.js",
@@ -134,6 +140,15 @@ for (const attack of ['<img src=x onerror=alert(1)>', '<a href="javascript:alert
 }
 const freshSeed = execFileSync(process.execPath, [resolve(root, "scripts/import-content.mjs")], { encoding: "utf8" });
 if (freshSeed.trim() !== (await read("supabase/seeds/import-contenus.sql")).trim()) errors.push("Contenus: supabase/seeds/import-contenus.sql est périmé (npm run import:content)");
+
+// 7. Phase 4a : pages publiques générées par l'API
+const publicApi = await read("api/_public/article.js");
+if (!publicApi.includes("escapeHtml(t.title)")) errors.push("Public: le titre d’article doit être échappé");
+if (!vercel.functions?.["api/public.js"]?.includeFiles?.includes("pages/actions.html")) errors.push("Public: le gabarit des articles doit être inclus dans la fonction");
+if ((await read("scripts/vercel-output.mjs")).match(/"sitemap\.xml"/)) errors.push("Public: sitemap.xml statique masquerait le plan du site généré");
+for (const header of vercel.headers || []) {
+  if (header.source === "/api/(.*)") errors.push("Public: /api/public ne doit pas hériter de Cache-Control: no-store");
+}
 
 if (errors.length) {
   console.error(errors.join("\n"));
