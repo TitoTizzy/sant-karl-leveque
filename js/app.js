@@ -1,5 +1,5 @@
-import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-portrait-v15";
-import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-portrait-v15";
+import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-accueil-v16";
+import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-accueil-v16";
 
 const appUrl = new URL(import.meta.url);
 const assetVersion = appUrl.searchParams.get("v") || "dev";
@@ -9,7 +9,7 @@ const [{ translations }, contentData, institutionData] = await Promise.all([
   import(`./content-data.js${moduleQuery}`),
   import(`./institution-data.js${moduleQuery}`)
 ]);
-const { areas, areaSlugs, areaDetails } = contentData;
+const { areas, areaSlugs, areaDetails, areaIcons, defaultNewsCover } = contentData;
 const { organization, territories, methodology, partners, achievements } = institutionData;
 // Contenus gérés depuis le back office : valeurs intégrées par défaut, remplacées par Supabase quand l'API répond.
 let { news, documents, documentMetadata, gallery } = contentData;
@@ -280,7 +280,7 @@ function renderAreas() {
   const base = document.body.dataset.base || "";
   target.innerHTML = areas.map(([abbr, key, text], index) => `
     <a class="area-card" href="${base}pages/${areaSlugs[index]}">
-      <div class="icon-box" aria-hidden="true">${abbr}</div>
+      <div class="icon-box" aria-hidden="true">${areaIcons[abbr] || abbr}</div>
       <h3>${t(key)}</h3>
       <p>${text[state.lang] || text.fr}</p>
       <span class="card-link" aria-hidden="true">&rarr;</span>
@@ -321,12 +321,13 @@ function renderAreaDetail() {
     </div>`;
 }
 
-function newsCard(item) {
+function newsCard(item, index = 0) {
+  const cover = item.cover || defaultNewsCover(item, index);
   const link = remoteContent && item.slug ? assetUrl(`actualites/${item.slug}?lang=${state.lang}`) : "";
   const title = escapeHtml(localize(item.title));
   return `
-    <article class="news-card${item.cover ? " has-cover" : ""}">
-      <div class="news-thumb">${item.cover ? `<img src="${escapeHtml(assetUrl(item.cover))}" alt="" loading="lazy" decoding="async">` : ""}<span class="tag">${escapeHtml(localize(item.date))}</span></div>
+    <article class="news-card has-cover">
+      <div class="news-thumb"><img src="${escapeHtml(assetUrl(cover))}" alt="" loading="lazy" decoding="async" width="960" height="640"><span class="tag">${escapeHtml(localize(item.date))}</span></div>
       <div class="news-body">
         <p class="news-meta">${t(`filter${item.category === "field" ? "Field" : item.category === "network" ? "Network" : "Advocacy"}`)}</p>
         <h3>${link ? `<a href="${escapeHtml(link)}">${title}</a>` : title}</h3>
@@ -368,10 +369,10 @@ function renderNews() {
   const featured = document.querySelector('[data-render="featured-news"]');
   if (full) {
     const filtered = state.newsFilter === "all" ? news : news.filter((item) => item.category === state.newsFilter);
-    full.innerHTML = filtered.map(newsCard).join("");
+    full.innerHTML = filtered.map((item) => newsCard(item, news.indexOf(item))).join("");
   }
   if (featured) {
-    featured.innerHTML = news.slice(0, 3).map(newsCard).join("");
+    featured.innerHTML = news.slice(0, 3).map((item, index) => newsCard(item, index)).join("");
   }
 }
 

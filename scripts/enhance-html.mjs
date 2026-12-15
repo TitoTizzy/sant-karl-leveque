@@ -1,11 +1,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { glob } from "node:fs/promises";
-import { areas, areaSlugs, documents, documentMetadata, news } from "../js/content-data.js";
+import { areas, areaSlugs, areaIcons, defaultNewsCover, documents, documentMetadata, news } from "../js/content-data.js";
 import { translations } from "../js/translations.js";
 import { organization, territories, people, executiveOffices, methodology, partners, achievements } from "../js/institution-data.js";
 
 const rootUrl = "https://titotizzy.github.io/sant-karl-leveque/";
-const assetVersion = "20261215-portrait-v15";
+const assetVersion = "20261215-accueil-v16";
 const socialImages = {
   "pages/equipe.html": ["honneur-citoyen-pensacola.webp", "Équipe et direction de Sant Karl Lévêque"],
   "pages/directeur.html": ["honneur-citoyen-pensacola.webp", "Direction exécutive de Sant Karl Lévêque"],
@@ -55,11 +55,11 @@ function shellFooter(base) {
 }
 
 function areasMarkup(base) {
-  return areas.map(([abbr, key, text], index) => `<a class="area-card" href="${base}pages/${areaSlugs[index]}"><div class="icon-box" aria-hidden="true">${abbr}</div><h3>${translations.fr[key]}</h3><p>${text.fr}</p><span class="card-link" aria-hidden="true">→</span></a>`).join("");
+  return areas.map(([abbr, key, text], index) => `<a class="area-card" href="${base}pages/${areaSlugs[index]}"><div class="icon-box" aria-hidden="true">${areaIcons[abbr] || abbr}</div><h3>${translations.fr[key]}</h3><p>${text.fr}</p><span class="card-link" aria-hidden="true">→</span></a>`).join("");
 }
 
-function newsMarkup(items) {
-  return items.map((item) => { const date = typeof item.date === "object" ? item.date.fr : item.date; return `<article class="news-card"><div class="news-thumb"><span class="tag">${date}</span></div><div class="news-body"><h3>${item.title.fr}</h3><p>${item.text.fr}</p></div></article>`; }).join("");
+function newsMarkup(items, base) {
+  return items.map((item, index) => { const date = typeof item.date === "object" ? item.date.fr : item.date; return `<article class="news-card has-cover"><div class="news-thumb"><img src="${base}${defaultNewsCover(item, index)}" alt="" loading="lazy" decoding="async" width="960" height="640"><span class="tag">${date}</span></div><div class="news-body"><h3>${item.title.fr}</h3><p>${item.text.fr}</p></div></article>`; }).join("");
 }
 
 function peopleMarkup(base) {
@@ -118,8 +118,8 @@ for await (const file of glob(["*.html", "pages/*.html"])) {
   html = html.replace(/<header class="site-header" data-site-header>[\s\S]*?<\/header>/, shellHeader(base));
   html = html.replace(/<footer([^>]*)class="site-footer"([^>]*)data-site-footer([^>]*)>[\s\S]*?<\/footer>/, shellFooter(base));
   html = html.replace(/<div class="intervention-grid" data-render="areas">[\s\S]*?<\/section>/, `<div class="intervention-grid" data-render="areas">${areasMarkup(base)}</div></section>`);
-  html = html.replace(/<div class="news-grid" data-render="featured-news">[\s\S]*?<\/section>/, `<div class="news-grid" data-render="featured-news">${newsMarkup(news.slice(0, 3))}</div></section>`);
-  html = html.replace(/<div class="news-grid" data-render="news">[\s\S]*?<\/section>/, `<div class="news-grid" data-render="news">${newsMarkup(news)}</div></section>`);
+  html = html.replace(/<div class="news-grid" data-render="featured-news">[\s\S]*?<\/section>/, `<div class="news-grid" data-render="featured-news">${newsMarkup(news.slice(0, 3), base)}</div></section>`);
+  html = html.replace(/<div class="news-grid" data-render="news">[\s\S]*?<\/section>/, `<div class="news-grid" data-render="news">${newsMarkup(news, base)}</div></section>`);
   html = html.replace(/<div class="document-list" data-render="documents">[\s\S]*?<\/section>/, `<div class="document-list" data-render="documents">${docsMarkup(base)}</div></section>`);
   html = html.replace(/<div class="profile-list" data-render="people">[\s\S]*?<\/section>/, `<div class="profile-list" data-render="people">${peopleMarkup(base)}</div></section>`);
   html = html.replace(/<!-- generated:organization:start -->[\s\S]*?<!-- generated:organization:end -->/, `<!-- generated:organization:start --><div class="organization-chart" data-render="organization">${organizationMarkup()}</div><!-- generated:organization:end -->`);

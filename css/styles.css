@@ -805,3 +805,66 @@ body[data-page="news"] .page-hero { background-image: linear-gradient(100deg,rgb
 .article-body a { color: var(--blue-700); }
 .article-body ul, .article-body ol { padding-left: 1.3em; }
 .article-back { max-width: 72ch; margin: 2.5rem auto 0; }
+
+/* ===== Phase 4b · Accueil ===== */
+/* Domaines : vraies icônes et grille sans trou (3 + 2) */
+.area-card .icon-box { width: 52px; height: 52px; border-radius: 14px; }
+.area-card .icon-box svg { width: 26px; height: 26px; }
+.intervention-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
+.intervention-grid > .area-card { grid-column: span 2; }
+.intervention-grid > .area-card:nth-child(4):nth-last-child(2),
+.intervention-grid > .area-card:nth-child(5):last-child { grid-column: span 3; }
+
+/* Valeurs : cercles décoratifs plus discrets */
+.value-card::after { right: -28px; bottom: -28px; width: 104px; height: 104px; border-width: 14px; border-color: rgba(7,106,173,.035); }
+
+/* Actualités : photo de terrain par défaut */
+.news-card.has-cover .news-thumb { background: var(--navy-900, #031d36); }
+.news-card.has-cover .news-thumb::after { display: none; }
+.news-card.has-cover .news-thumb > img { transition: transform 600ms var(--ease); }
+.news-card.has-cover:hover .news-thumb > img { transform: scale(1.04); }
+
+/* Partenaires : bande sobre et institutionnelle */
+.partner-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; padding: 1.6rem 0; border-block: 1px solid var(--line); }
+.partner-strip span { display: inline-flex; align-items: center; min-height: 0; padding: .55rem clamp(1rem,2.4vw,2.2rem); color: var(--navy-900); background: none; border: 0; border-radius: 0; box-shadow: none; font-family: var(--font-display); font-size: clamp(1.1rem,1.6vw,1.4rem); font-weight: 600; letter-spacing: .01em; }
+.partner-strip span + span { border-left: 1px solid var(--line); }
+
+/* Espacements de l'accueil harmonisés */
+body[data-page="home"] .section { padding-block: clamp(3.75rem,6.5vw,6.25rem); }
+
+@media (max-width:900px) {
+  .intervention-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .intervention-grid > .area-card,
+  .intervention-grid > .area-card:nth-child(4):nth-last-child(2) { grid-column: auto; }
+  .intervention-grid > .area-card:nth-child(5):last-child { grid-column: 1 / -1; }
+}
+@media (max-width:620px) {
+  /* Haut de page : la boussole est masquée, les valeurs suivent juste après */
+  .hero .compass-panel { display: none; }
+  .hero { min-height: auto; }
+  /* Chiffres clés en grille 2 × 2 */
+  .impact-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .impact-item { min-height: 0; padding: 1rem; border-bottom: 1px solid rgba(255,255,255,.13); }
+  .impact-item:nth-child(odd) { border-right: 1px solid rgba(255,255,255,.13); }
+  .impact-item:nth-last-child(-n+2) { border-bottom: 0; }
+  .intervention-grid { grid-template-columns: 1fr; }
+  .intervention-grid > .area-card:nth-child(5):last-child { grid-column: auto; }
+  .partner-strip span { width: 50%; justify-content: center; padding: .7rem .5rem; text-align: center; }
+  .partner-strip span + span { border-left: 0; }
+  .partner-strip span:nth-child(even) { border-left: 1px solid var(--line); }
+  /* En-tête : au défilement, la barre de langue glisse hors de l'écran et la navigation devient opaque */
+  .topbar { height: 52px; min-height: 52px; }
+  .site-header { transition: transform 220ms var(--ease), filter 220ms var(--ease); }
+  .site-header.is-scrolled { transform: translateY(-52px); }
+  .site-header.is-scrolled .navbar { background: rgba(255,255,255,.97); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-header, .news-card.has-cover .news-thumb > img { transition: none; }
+}
+@media (max-height:540px) and (orientation:landscape) {
+  .site-header.is-scrolled { transform: none; }
+}
+/* Pied de page : un lien par ligne sur tablette et téléphone */
+@media (max-width:900px) {
+  .site-footer nav { display: grid; justify-items: start; gap: .1rem; }
+}

@@ -244,3 +244,24 @@ export const gallery = [
     alt: { fr: "Opération communautaire coordonnée avec des acteurs locaux", ht: "Operasyon kominotè ki kowòdone ak aktè lokal yo", en: "Community operation coordinated with local stakeholders" }
   }
 ];
+
+// Icônes des domaines d'intervention (traits 24 px, couleur héritée).
+const icon = (paths) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
+export const areaIcons = {
+  // Droits humains : bouclier et main ouverte
+  DH: icon('<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="M8.5 12.2 11 14.6l4.5-5"/>'),
+  // Accès à la justice : balance
+  AJ: icon('<path d="M12 4v16M7 20h10M5 7h14M12 4.5l-1 2.5h2l-1-2.5Z"/><path d="M6.5 7 4 12.5a2.6 2.6 0 0 0 5 0L6.5 7ZM17.5 7 15 12.5a2.6 2.6 0 0 0 5 0L17.5 7Z"/>'),
+  // Protection de l'enfance : adulte et enfant
+  PE: icon('<circle cx="8.5" cy="6" r="2.3"/><path d="M4.5 20v-5.5a4 4 0 0 1 8 0V20"/><circle cx="16.5" cy="10" r="1.8"/><path d="M13.8 20v-3.2a2.7 2.7 0 0 1 5.4 0V20"/>'),
+  // Migration et déplacés : flèches et maison
+  MD: icon('<path d="M3.5 12 9 7.5l5.5 4.5V19h-11v-7Z"/><path d="M7.5 19v-3.5h3V19"/><path d="M15 6h5.5M18 3.5 20.5 6 18 8.5"/>'),
+  // Santé communautaire : goutte et croix
+  SC: icon('<path d="M12 3.2c3.3 4.1 6 7.1 6 10.6a6 6 0 0 1-12 0c0-3.5 2.7-6.5 6-10.6Z"/><path d="M12 11v5.4M9.3 13.7h5.4"/>')
+};
+
+// Photos de terrain prises en Haïti, utilisées quand une actualité n'a pas sa propre image.
+const defaultCovers = ["equipe-chantier-urbain", "nettoyage-citoyen", "travaux-routiers", "nettoyage-rue-tropicale", "operation-nettoyage-soleil", "rassemblement-rue-urbaine"];
+export function defaultNewsCover(item, index = 0) {
+  return `assets/photos-4k/${defaultCovers[index % defaultCovers.length]}-960.webp`;
+}
