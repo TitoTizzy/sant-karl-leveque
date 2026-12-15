@@ -1,5 +1,5 @@
-import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261020-pdf-static-v13";
-import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261020-pdf-static-v13";
+import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261214-supabase-v14";
+import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261214-supabase-v14";
 
 const appUrl = new URL(import.meta.url);
 const assetVersion = appUrl.searchParams.get("v") || "dev";
@@ -9,8 +9,47 @@ const [{ translations }, contentData, institutionData] = await Promise.all([
   import(`./content-data.js${moduleQuery}`),
   import(`./institution-data.js${moduleQuery}`)
 ]);
-const { areas, areaSlugs, areaDetails, news, documents, documentMetadata, gallery } = contentData;
-const { organization, territories, people, executiveOffices, methodology, partners, achievements } = institutionData;
+const { areas, areaSlugs, areaDetails } = contentData;
+const { organization, territories, methodology, partners, achievements } = institutionData;
+// Contenus gérés depuis le back office : valeurs intégrées par défaut, remplacées par Supabase quand l'API répond.
+let { news, documents, documentMetadata, gallery } = contentData;
+let { people, executiveOffices } = institutionData;
+let events = [];
+let remoteContent = false;
+
+/** Charge les contenus publiés (Vercel). Sur GitHub Pages ou hors connexion, les contenus intégrés restent. */
+async function loadRemoteContent() {
+  if (!/^https?:$/.test(window.location.protocol) || window.location.hostname.endsWith("github.io")) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+  try {
+    const response = await fetch("/api/public/content", { signal: controller.signal, headers: { Accept: "application/json" } });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (!data?.ok) return;
+    if (Array.isArray(data.news) && data.news.length) news = data.news;
+    if (Array.isArray(data.documents) && data.documents.length) { documents = data.documents; documentMetadata = data.documentMetadata || {}; }
+    if (Array.isArray(data.gallery) && data.gallery.length) gallery = data.gallery;
+    if (Array.isArray(data.people) && data.people.length) people = data.people;
+    if (Array.isArray(data.organization) && data.organization.length) {
+      executiveOffices = data.organization.map((position) => [position.code, position.title, position.holder, position.tier]);
+    }
+    if (Array.isArray(data.events)) events = data.events;
+    remoteContent = true;
+  } catch {
+    // contenus intégrés conservés
+  } finally {
+    clearTimeout(timer);
+  }
+}
+await loadRemoteContent();
+
+/** Fichier du dépôt (chemin relatif, préfixé par la base de la page) ou adresse complète (fichier téléversé). */
+function assetUrl(path) {
+  if (!path) return "";
+  if (/^(https?:)?\/\//.test(path) || path.startsWith("/")) return path;
+  return `${document.body.dataset.base || ""}${path}`;
+}
 
 const state = {
   lang: "fr",
@@ -174,9 +213,13 @@ function updatePageMetadata() {
     privacy: "privacyLead",
     accessibility: "accessibilityLead"
   };
-  if (page === "area" && area) document.title = `${t(area[1])} - SKL`;
+  // Page d'article (rendue par le serveur) : titre et résumé de la langue affichée.
+  const article = page === "article" ? document.querySelector(`[data-article-lang="${state.lang}"]`) : null;
+  if (article) document.title = `${article.querySelector("h1")?.textContent || ""} - Sant Karl Lévêque`;
+  else if (page === "area" && area) document.title = `${t(area[1])} - SKL`;
   else if (titleByPage[page]) document.title = titleByPage[page];
-  const description = page === "area" && area ? localize(area[2]) : descriptionKeyByPage[page] ? t(descriptionKeyByPage[page]) : document.querySelector('meta[name="description"]')?.content || "";
+  const description = article ? (article.querySelector(".article-hero h1 + p")?.textContent || document.title)
+    : page === "area" && area ? localize(area[2]) : descriptionKeyByPage[page] ? t(descriptionKeyByPage[page]) : document.querySelector('meta[name="description"]')?.content || "";
   if (description) document.querySelector('meta[name="description"]')?.setAttribute("content", description);
   document.querySelector('meta[property="og:title"]')?.setAttribute("content", document.title);
   document.querySelector('meta[property="og:description"]')?.setAttribute("content", description);
@@ -222,6 +265,9 @@ function setLanguage(lang) {
       const value = t(node.dataset[dataName]);
       if (value !== undefined) node.setAttribute(attribute, value);
     });
+  });
+  document.querySelectorAll("[data-article-lang]").forEach((block) => {
+    block.hidden = block.dataset.articleLang !== state.lang;
   });
   updatePageMetadata();
   renderAll();
@@ -276,16 +322,45 @@ function renderAreaDetail() {
 }
 
 function newsCard(item) {
+  const link = remoteContent && item.slug ? assetUrl(`actualites/${item.slug}?lang=${state.lang}`) : "";
+  const title = escapeHtml(localize(item.title));
   return `
-    <article class="news-card">
-      <div class="news-thumb"><span class="tag">${localize(item.date)}</span></div>
+    <article class="news-card${item.cover ? " has-cover" : ""}">
+      <div class="news-thumb">${item.cover ? `<img src="${escapeHtml(assetUrl(item.cover))}" alt="" loading="lazy" decoding="async">` : ""}<span class="tag">${escapeHtml(localize(item.date))}</span></div>
       <div class="news-body">
         <p class="news-meta">${t(`filter${item.category === "field" ? "Field" : item.category === "network" ? "Network" : "Advocacy"}`)}</p>
-        <h3>${item.title[state.lang] || item.title.fr}</h3>
-        <p>${item.text[state.lang] || item.text.fr}</p>
+        <h3>${link ? `<a href="${escapeHtml(link)}">${title}</a>` : title}</h3>
+        <p>${escapeHtml(localize(item.text))}</p>
+        ${link && item.hasBody ? `<a class="text-link" href="${escapeHtml(link)}" aria-hidden="true" tabindex="-1">${t("readArticle")}</a>` : ""}
       </div>
     </article>
   `;
+}
+
+function formatEventDate(value) {
+  if (!value) return "";
+  const locale = state.lang === "en" ? "en-US" : "fr-FR";
+  return new Intl.DateTimeFormat(locale, { dateStyle: "full", timeStyle: "short", timeZone: "America/Port-au-Prince" }).format(new Date(value));
+}
+
+function renderEvents() {
+  const target = document.querySelector('[data-render="events"]');
+  if (!target) return;
+  const section = target.closest("[data-events-section]");
+  const now = Date.now();
+  const upcoming = events
+    .filter((event) => new Date(event.endsAt || event.startsAt).getTime() >= now)
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+    .slice(0, 6);
+  if (section) section.hidden = upcoming.length === 0;
+  target.innerHTML = upcoming.map((event) => `
+    <article class="event-card">
+      <p class="event-date"><time datetime="${escapeHtml(event.startsAt)}">${escapeHtml(formatEventDate(event.startsAt))}</time></p>
+      <h3>${escapeHtml(localize(event.title))}</h3>
+      ${localize(event.text) ? `<p>${escapeHtml(localize(event.text))}</p>` : ""}
+      <p class="event-place">${escapeHtml(event.location || (event.onlineUrl ? t("eventOnline") : ""))}</p>
+      ${event.onlineUrl ? `<a class="text-link" href="${escapeHtml(event.onlineUrl)}" target="_blank" rel="noopener noreferrer">${t("eventJoin")} ↗</a>` : ""}
+    </article>`).join("");
 }
 
 function renderNews() {
@@ -305,17 +380,20 @@ function renderGallery() {
   if (!target) return;
   const base = document.body.dataset.base || "";
   target.innerHTML = gallery.map((item) => {
-    const webp = item.image.replace(/\.png$/, ".webp");
-    const small = item.image.replace(/\.png$/, "-640.webp");
-    const medium = item.image.replace(/\.png$/, "-960.webp");
+    const alt = escapeHtml(localize(item.alt));
+    const local = !/^(https?:)?\/\//.test(item.image) && /\.png$/.test(item.image);
+    const picture = local
+      ? `<picture><source type="image/webp" srcset="${base}${item.image.replace(/\.png$/, "-640.webp")} 640w, ${base}${item.image.replace(/\.png$/, "-960.webp")} 960w, ${base}${item.image.replace(/\.png$/, ".webp")} 1448w" sizes="(max-width: 620px) 100vw, (max-width: 900px) 50vw, 33vw"><img src="${base}${item.image}" alt="${alt}" loading="lazy" decoding="async" width="1448" height="1086"></picture>`
+      : `<img src="${escapeHtml(assetUrl(item.image))}" alt="${alt}" loading="lazy" decoding="async"${item.width && item.height ? ` width="${Number(item.width)}" height="${Number(item.height)}"` : ""}>`;
+    const label = localize(item.label);
     return `
     <article class="gallery-card">
       <div class="gallery-thumb">
-        <picture><source type="image/webp" srcset="${base}${small} 640w, ${base}${medium} 960w, ${base}${webp} 1448w" sizes="(max-width: 620px) 100vw, (max-width: 900px) 50vw, 33vw"><img src="${base}${item.image}" alt="${localize(item.alt)}" loading="lazy" decoding="async" width="1448" height="1086"></picture>
-        <span class="tag">${localize(item.label)}</span>
+        ${picture}
+        ${label ? `<span class="tag">${escapeHtml(label)}</span>` : ""}
       </div>
-      <h3>${localize(item.title)}</h3>
-      <p>${localize(item.text)}</p>
+      <h3>${escapeHtml(localize(item.title))}</h3>
+      <p>${escapeHtml(localize(item.text))}</p>
     </article>
   `; }).join("");
 }
@@ -353,12 +431,12 @@ function renderDocuments() {
     return `
     <article class="doc-card">
       <div>
-        <span class="doc-type"><time${meta.date ? ` datetime="${meta.date}"` : ""}>${date}</time> · ${t(typeKeys[doc.type])}</span>
-        <h3>${localize(doc.title)}</h3>
-        <p class="doc-meta">${localize(doc.text)}</p>
+        <span class="doc-type"><time${meta.date ? ` datetime="${escapeHtml(meta.date)}"` : ""}>${escapeHtml(date)}</time> · ${t(typeKeys[doc.type])}</span>
+        <h3>${escapeHtml(localize(doc.title))}</h3>
+        <p class="doc-meta">${escapeHtml(localize(doc.text))}</p>
         <p class="doc-facts">PDF · ${formatFileSize(meta.size || 0)} · ${state.lang.toUpperCase()} · ${meta.pages || "–"} ${t("documentPages")}</p>
       </div>
-      <div class="doc-actions"><button class="btn btn-secondary" type="button" data-document-open data-document-src="${document.body.dataset.base || ""}${doc.file}" data-document-title="${escapeHtml(localize(doc.title))}">${t("openDocument")}</button><a class="btn btn-primary" href="${document.body.dataset.base || ""}${doc.file}" download>${t("download")}</a></div>
+      <div class="doc-actions"><button class="btn btn-secondary" type="button" data-document-open data-document-src="${escapeHtml(assetUrl(doc.file))}" data-document-title="${escapeHtml(localize(doc.title))}">${t("openDocument")}</button><a class="btn btn-primary" href="${escapeHtml(assetUrl(doc.file))}" download>${t("download")}</a></div>
     </article>
   `; }).join("") : `<div class="empty-state"><h3>${t("noResults")}</h3><p>${t("changeSearch")}</p></div>`;
   const status = document.querySelector("[data-doc-results]");
@@ -369,10 +447,18 @@ function renderPeople() {
   const target = document.querySelector('[data-render="people"]');
   if (!target) return;
   const base = document.body.dataset.base || "";
+  const photo = (person) => {
+    if (!person.image) return `<div class="profile-initials" aria-hidden="true">${escapeHtml(person.initials || "")}</div>`;
+    const alt = escapeHtml(`${person.name} — ${localize(person.role)}`);
+    if (person.image === "assets/gardy-maisonneuve.webp") {
+      return `<picture class="profile-photo"><source type="image/webp" srcset="${base}assets/gardy-maisonneuve-480.webp 480w, ${base}${person.image} 1214w" sizes="180px"><img src="${base}assets/gardy-maisonneuve.png" alt="${alt}" width="1214" height="1296" loading="lazy"></picture>`;
+    }
+    return `<picture class="profile-photo"><img src="${escapeHtml(assetUrl(person.image))}" alt="${alt}" loading="lazy" decoding="async"></picture>`;
+  };
   target.innerHTML = people.map((person, index) => `
     <article class="profile-card">
-      ${person.image ? `<picture class="profile-photo"><source type="image/webp" srcset="${base}assets/gardy-maisonneuve-480.webp 480w, ${base}${person.image} 1214w" sizes="180px"><img src="${base}assets/gardy-maisonneuve.png" alt="${t("portraitAlt")}" width="1214" height="1296" loading="lazy"></picture>` : `<div class="profile-initials" aria-hidden="true">${person.initials}</div>`}
-      <div><p class="profile-role">${localize(person.role)}</p><h2>${person.name}</h2><p>${localize(person.bio)}</p>${index === 0 ? `<a class="text-link" href="directeur.html">${t("readMessage")}</a>` : ""}</div>
+      ${photo(person)}
+      <div><p class="profile-role">${escapeHtml(localize(person.role))}</p><h2>${escapeHtml(person.name)}</h2><p>${escapeHtml(localize(person.bio))}</p>${index === 0 ? `<a class="text-link" href="directeur.html">${t("readMessage")}</a>` : ""}</div>
     </article>`).join("");
 }
 
@@ -380,22 +466,29 @@ function renderOrganization() {
   const target = document.querySelector('[data-render="organization"]');
   if (!target) return;
   const node = ([abbr, label, occupant], level) => {
-    const person = occupant?.name || t("orgUnpublished");
-    const initials = occupant?.initials || "SKL";
-    return `<button class="org-node org-node-${level}" type="button" aria-label="${localize(label)} — ${t("orgCurrentHolder")}: ${person}">
-      <span class="org-node-top"><span class="org-code">${abbr}</span><span class="org-status" aria-hidden="true"></span></span>
-      <strong class="org-role">${localize(label)}</strong>
+    const person = escapeHtml(occupant?.name || t("orgUnpublished"));
+    const initials = escapeHtml(occupant?.initials || "SKL");
+    const role = escapeHtml(localize(label));
+    return `<button class="org-node org-node-${level}" type="button" aria-label="${role} — ${t("orgCurrentHolder")}: ${person}">
+      <span class="org-node-top"><span class="org-code">${escapeHtml(abbr)}</span><span class="org-status" aria-hidden="true"></span></span>
+      <strong class="org-role">${role}</strong>
       <span class="org-person"><span class="org-avatar" aria-hidden="true">${initials}</span><span><small>${t("orgCurrentHolder")}</small><b>${person}</b></span></span>
     </button>`;
   };
-  target.innerHTML = `
-    <div class="org-tier org-tier-director">${node(executiveOffices[0], "director")}</div>
-    <span class="org-connector org-connector-vertical" aria-hidden="true"></span>
-    <div class="org-tier org-tier-secretariat">${node(executiveOffices[1], "secretariat")}</div>
-    <span class="org-connector org-connector-branches" aria-hidden="true"></span>
-    <div class="org-tier org-tier-offices">${executiveOffices.slice(2, 8).map((office) => node(office, "office")).join("")}</div>
-    <span class="org-connector org-connector-regional" aria-hidden="true"></span>
-    <div class="org-tier org-tier-regional">${node(executiveOffices[8], "regional")}</div>`;
+  // Niveau explicite (back office) ; à défaut, la position dans la liste intégrée.
+  const tierOf = (office, index) => office[3] || (index === 0 ? "direction" : index === 1 ? "secretariat" : index === executiveOffices.length - 1 ? "regional" : "office");
+  const byTier = (tier) => executiveOffices.filter((office, index) => tierOf(office, index) === tier);
+  const [director] = byTier("direction");
+  const [secretariat] = byTier("secretariat");
+  const offices = byTier("office");
+  const regional = byTier("regional");
+  target.innerHTML = [
+    director ? `<div class="org-tier org-tier-director">${node(director, "director")}</div>` : "",
+    director && secretariat ? `<span class="org-connector org-connector-vertical" aria-hidden="true"></span>` : "",
+    secretariat ? `<div class="org-tier org-tier-secretariat">${node(secretariat, "secretariat")}</div>` : "",
+    offices.length ? `<span class="org-connector org-connector-branches" aria-hidden="true"></span><div class="org-tier org-tier-offices">${offices.map((office) => node(office, "office")).join("")}</div>` : "",
+    regional.length ? `<span class="org-connector org-connector-regional" aria-hidden="true"></span><div class="org-tier org-tier-regional">${regional.map((office) => node(office, "regional")).join("")}</div>` : "",
+  ].join("");
 }
 
 function bindOrganizationDialog() {
@@ -478,6 +571,7 @@ function renderInstitutionProfile() {
 function renderAll() {
   renderAreas();
   renderAreaDetail();
+  renderEvents();
   renderNews();
   renderGallery();
   renderDocuments();

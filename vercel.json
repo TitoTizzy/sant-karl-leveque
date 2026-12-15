@@ -18,6 +18,18 @@
     {
       "source": "/api/admin/:action(users|content|media|translate)",
       "destination": "/api/admin?action=:action"
+    },
+    {
+      "source": "/api/public/:action(content)",
+      "destination": "/api/public?action=:action"
+    },
+    {
+      "source": "/actualites/:slug",
+      "destination": "/api/public?action=article&slug=:slug"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/public?action=sitemap"
     }
   ],
   "headers": [
@@ -68,7 +80,7 @@
       ]
     },
     {
-      "source": "/api/(.*)",
+      "source": "/api/(auth|admin|health)(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -98,5 +110,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/public.js": {
+      "includeFiles": "{pages/actions.html,sitemap.xml}"
+    }
+  }
 }

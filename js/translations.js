@@ -1,5 +1,10 @@
 export const translations = {
   fr: {
+    eventsEyebrow: "Agenda",
+    eventsTitle: "Prochains événements",
+    eventOnline: "En ligne",
+    eventJoin: "Participer en ligne",
+    readArticle: "Lire l’article",
     skip: "Aller au contenu",
     tagline: "Unis pour défendre, engagés pour changer",
     docCenter: "Centre de documentation",
@@ -315,6 +320,11 @@ export const translations = {
     accessibilityReportText: "Pour signaler un obstacle d’accès, écrivez-nous en précisant la page et le problème rencontré."
   },
   ht: {
+    eventsEyebrow: "Ajanda",
+    eventsTitle: "Pwochen evènman yo",
+    eventOnline: "Sou entènèt",
+    eventJoin: "Patisipe sou entènèt",
+    readArticle: "Li atik la",
     skip: "Ale nan kontni an",
     tagline: "Ini pou defann, angaje pou chanje",
     docCenter: "Sant dokimantasyon",
@@ -630,6 +640,11 @@ export const translations = {
     accessibilityReportText: "Pou siyale yon obstak aksè, ekri nou epi presize paj la ak pwoblèm ou rankontre a."
   },
   en: {
+    eventsEyebrow: "Calendar",
+    eventsTitle: "Upcoming events",
+    eventOnline: "Online",
+    eventJoin: "Join online",
+    readArticle: "Read the article",
     skip: "Skip to content",
     tagline: "United to defend, committed to change",
     docCenter: "Documentation center",
