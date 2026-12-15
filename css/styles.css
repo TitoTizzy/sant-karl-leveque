@@ -1011,3 +1011,19 @@ body[data-page="director"] .signature { margin: 0; padding-top: 1.2rem; color: v
 /* ===== Phase 7 · Bandeau de maintenance ===== */
 .maintenance-banner { position: relative; z-index: 40; padding: .8rem var(--gutter); color: #4a3300; background: #fff4d6; border-bottom: 1px solid #f0d58a; font-size: .95rem; line-height: 1.5; text-align: center; }
 .maintenance-banner strong { margin-right: .25rem; color: #3a2800; }
+
+/* ===== Phase 7b · Bannière de consentement ===== */
+.consent-banner { position: fixed; z-index: 60; left: max(1rem, env(safe-area-inset-left)); right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1rem 1.5rem; align-items: center; width: min(calc(100% - 2rem), 980px); margin: 0 auto; padding: 1.1rem 1.35rem; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 60px rgba(3,29,54,.22); }
+.consent-banner h2 { margin: 0 0 .25rem; font-family: var(--font-sans); font-size: 1rem; font-weight: 750; color: var(--navy-900); }
+.consent-banner p { margin: 0; color: #2c4154; font-size: .92rem; line-height: 1.5; }
+.consent-banner a { color: var(--blue-700); }
+.consent-actions { display: flex; gap: .6rem; }
+.consent-actions .btn { min-width: 120px; justify-content: center; }
+.consent-status { padding: .75rem 1rem; color: var(--navy-900); background: var(--blue-100); border-radius: var(--radius); font-weight: 600; }
+@media (max-width:720px) {
+  .consent-banner { grid-template-columns: 1fr; }
+  .consent-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .consent-actions .btn { min-width: 0; }
+}
+@media print { .consent-banner { display: none!important; } }
+[data-consent-manage][hidden] { display: none !important; }
