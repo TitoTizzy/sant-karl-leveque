@@ -889,3 +889,35 @@ body[data-page="home"] .section { padding-block: clamp(3.75rem,6.5vw,6.25rem); }
 @media (max-width:900px) {
   .site-footer > div:has(> h3) { display: grid; justify-items: start; gap: .1rem; }
 }
+
+/* ===== Phase 4b · Notre héritage ===== */
+.heritage-aside .detail-number { margin-bottom: clamp(1.5rem,3vw,2.25rem); }
+.heritage-timeline-label { margin: 1.6rem 0 .8rem; padding-top: 1.3rem; color: #8be1b8 !important; border-top: 1px solid rgba(255,255,255,.16); font-size: .72rem; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
+.heritage-timeline { position: relative; display: grid; gap: .95rem; margin: 0; padding: 0 0 0 1.35rem; list-style: none; }
+.heritage-timeline::before { content: ""; position: absolute; top: .4rem; bottom: .4rem; left: .3rem; width: 1px; background: rgba(255,255,255,.24); }
+.heritage-timeline li { position: relative; }
+.heritage-timeline li::before { content: ""; position: absolute; top: .38rem; left: -1.35rem; width: .62rem; height: .62rem; background: #52d99a; border: 2px solid rgba(3,29,54,.9); border-radius: 50%; }
+.heritage-timeline span { display: block; color: #fff; font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; line-height: 1.2; }
+.heritage-timeline p { margin: .15rem 0 0; color: rgba(255,255,255,.74); font-size: .9rem; line-height: 1.45; }
+
+.legacy-network-list li { font-weight: 400; color: var(--muted); line-height: 1.6; }
+.legacy-network-list li strong { color: var(--navy-900); font-weight: 750; }
+
+.heritage-closing { margin: 1.75rem 0 1.5rem; padding: .2rem 0 .2rem 1.4rem; color: var(--navy-900); border-left: 3px solid var(--green-600); font-family: var(--font-display); font-size: clamp(1.25rem,2.1vw,1.7rem); font-style: italic; font-weight: 500; line-height: 1.4; }
+
+/* Liens « page précédente / suivante » des sous-pages */
+.page-navigation a { position: relative; display: grid; align-content: center; gap: .2rem; min-height: 88px; padding: 1.1rem 1.35rem; transition: transform 220ms var(--ease), box-shadow 220ms var(--ease), border-color 220ms var(--ease); }
+.page-navigation a strong { font-family: var(--font-display); font-size: clamp(1.15rem,1.8vw,1.45rem); font-weight: 600; }
+.page-navigation a:hover { transform: translateY(-3px); border-color: rgba(7,106,173,.24); box-shadow: var(--shadow); }
+.page-navigation a::after { content: ""; position: absolute; top: 50%; width: 40px; height: 40px; margin-top: -20px; border-radius: 50%; background: rgba(227,243,252,.95) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23076aad' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/19px no-repeat; border: 1px solid rgba(7,106,173,.14); }
+.page-navigation a:has([data-i18n="nextPage"]) { padding-right: 4.6rem; text-align: right; }
+.page-navigation a:has([data-i18n="nextPage"])::after { right: 1.2rem; }
+.page-navigation a:has([data-i18n="previousPage"]) { padding-left: 4.6rem; text-align: left; }
+.page-navigation a:has([data-i18n="previousPage"])::after { left: 1.2rem; transform: rotate(180deg); }
+@media (max-width:620px) {
+  .page-navigation a:has([data-i18n="nextPage"]) { text-align: left; }
+  .page-navigation a { min-height: 76px; }
+}
+@media (prefers-reduced-motion: reduce) { .page-navigation a { transition: none; } }
+/* La carte qui suit la lecture reste sous l'en-tête (barre de langue + navigation) */
+.detail-aside { top: 150px; }
