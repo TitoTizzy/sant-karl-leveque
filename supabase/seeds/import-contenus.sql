@@ -599,7 +599,7 @@ values (md5('skl:team:rev-pere-gardy-maisonneuve')::uuid, 'rev-pere-gardy-maison
 on conflict (slug) do nothing;
 
 insert into public.team_member_translations (member_id, locale, role_title, biography, origin)
-select md5('skl:team:rev-pere-gardy-maisonneuve')::uuid, 'fr', 'Directeur exécutif', 'Formé à l’Université Pontificale Salésienne en Italie, le Rév. Père Gardy Maisonneuve est spécialiste des droits humains, de l’éthique et de la morale. Professeur de morale médicale et de déontologie, il a également enseigné la philosophie, la méthodologie et la catéchèse. Son parcours réunit enseignement, engagement social et responsabilités institutionnelles dans les secteurs de l’éducation, de la santé et de la société civile.', 'reviewed'
+select md5('skl:team:rev-pere-gardy-maisonneuve')::uuid, 'fr', 'Directeur Exécutif', 'Formé à l’Université Pontificale Salésienne en Italie, le Rév. Père Gardy Maisonneuve est spécialiste des droits humains, de l’éthique et de la morale. Professeur de morale médicale et de déontologie, il a également enseigné la philosophie, la méthodologie et la catéchèse. Son parcours réunit enseignement, engagement social et responsabilités institutionnelles dans les secteurs de l’éducation, de la santé et de la société civile.', 'reviewed'
 where exists (select 1 from public.team_members where id = md5('skl:team:rev-pere-gardy-maisonneuve')::uuid)
 on conflict (member_id, locale) do nothing;
 
@@ -619,7 +619,7 @@ values (md5('skl:team:sebastien-estinvil')::uuid, 'sebastien-estinvil', 'Sébast
 on conflict (slug) do nothing;
 
 insert into public.team_member_translations (member_id, locale, role_title, biography, origin)
-select md5('skl:team:sebastien-estinvil')::uuid, 'fr', 'Secrétaire Général', 'Juriste diplômé de la Faculté de Droit et des Sciences Économiques de l’Université d’État d’Haïti, Sébastien Estinvil travaille également dans les relations publiques. Secrétaire Général de SKL depuis 2020 et Conseiller spécial du Directeur exécutif, il contribue à la gestion administrative, à l’élaboration de projets, aux relations avec les partenaires et à l’orientation stratégique de l’institution.', 'reviewed'
+select md5('skl:team:sebastien-estinvil')::uuid, 'fr', 'Secrétaire Général', 'Juriste diplômé de la Faculté de Droit et des Sciences Économiques de l’Université d’État d’Haïti, Sébastien Estinvil travaille également dans les relations publiques. Secrétaire Général de SKL depuis 2020 et Conseiller spécial du Directeur Exécutif, il contribue à la gestion administrative, à l’élaboration de projets, aux relations avec les partenaires et à l’orientation stratégique de l’institution.', 'reviewed'
 where exists (select 1 from public.team_members where id = md5('skl:team:sebastien-estinvil')::uuid)
 on conflict (member_id, locale) do nothing;
 
