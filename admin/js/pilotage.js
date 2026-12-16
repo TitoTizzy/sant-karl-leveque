@@ -374,3 +374,120 @@ export async function viewStats(container, ctx) {
   }
   load(current);
 }
+
+// ----------------------------------------------------------------------------
+// Notifications push (section de « Mon compte »)
+// ----------------------------------------------------------------------------
+function keyToBytes(base64url) {
+  const pad = '='.repeat((4 - (base64url.length % 4)) % 4);
+  const raw = atob((base64url + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+export function deviceLabel(ua = navigator.userAgent) {
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Navigateur';
+  const system = /iPhone|iPad/.test(ua) ? 'iPhone / iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows'
+    : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  return system ? `${browser} · ${system}` : browser;
+}
+
+export function notificationsCard(ctx) {
+  const { h, api, toast, ask, switchInput, formatDate } = ctx;
+  const body = h('div', { 'aria-live': 'polite' });
+  const card = h('section', { class: 'card', 'aria-labelledby': 'push-title' },
+    h('h2', { id: 'push-title', text: 'Notifications' }),
+    h('p', { class: 'hint', text: 'Recevez une alerte sur cet appareil, même quand le back office est fermé. Chaque appareil s’active séparément ; vous ne recevez que ce qui concerne vos modules.' }),
+    body);
+
+  const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const isIos = /iPhone|iPad/.test(navigator.userAgent);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+  async function load() {
+    if (!supported) {
+      body.replaceChildren(h('p', { class: 'notice amber', text: isIos && !standalone
+        ? 'Sur iPhone et iPad, ajoutez d’abord le back office à l’écran d’accueil (bouton Partager, puis « Sur l’écran d’accueil »), ouvrez-le depuis cette icône, puis revenez ici.'
+        : 'Ce navigateur ne permet pas les notifications. Utilisez Chrome, Edge, Firefox ou Safari à jour.' }));
+      return;
+    }
+    body.replaceChildren(h('p', { class: 'muted', text: 'Chargement…' }));
+    let info; let reg; let sub;
+    try {
+      [info, reg] = await Promise.all([api('/api/admin/notifications'), navigator.serviceWorker.ready]);
+      sub = await reg.pushManager.getSubscription();
+    } catch (error) {
+      body.replaceChildren(h('p', { class: 'notice red', role: 'alert', text: error.message || 'Notifications indisponibles.' }));
+      return;
+    }
+    const mine = sub && info.devices.find((d) => d.endpoint === sub.endpoint);
+    const parts = [];
+
+    if (Notification.permission === 'denied') {
+      parts.push(h('p', { class: 'notice amber', text: 'Les notifications sont bloquées pour ce site dans votre navigateur. Autorisez-les dans les réglages du site (icône à gauche de l’adresse), puis rechargez la page.' }));
+    } else if (!mine) {
+      const activate = h('button', { type: 'button', class: 'primary', text: 'Activer sur cet appareil' });
+      activate.addEventListener('click', async () => {
+        activate.disabled = true;
+        try {
+          if (await Notification.requestPermission() !== 'granted') { toast('Notifications non autorisées.', 'error'); load(); return; }
+          if (sub) await sub.unsubscribe().catch(() => {});
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(info.publicKey) });
+          await api('/api/admin/notifications', { method: 'POST', body: { action: 'subscribe', subscription: sub.toJSON(), label: deviceLabel(), categories: info.topics.map((t) => t.key) } });
+          await api('/api/admin/notifications', { method: 'POST', body: { action: 'test', endpoint: sub.endpoint } }).catch(() => {});
+          toast('Notifications activées. Une notification d’essai vient d’être envoyée.');
+          load();
+        } catch (error) {
+          toast(error.message || 'Activation impossible.', 'error');
+          activate.disabled = false;
+        }
+      });
+      parts.push(h('div', { class: 'button-row' }, activate));
+    } else {
+      const chosen = new Set(mine.categories);
+      parts.push(h('p', { class: 'notice' }, 'Activées sur cet appareil (', h('strong', { text: mine.device_label || deviceLabel() }), ').'));
+      parts.push(h('ul', { class: 'settings-list push-topics' }, info.topics.map((t) => h('li', {},
+        h('span', {}, h('strong', { text: t.label }), h('span', { class: 'fine push-hint', text: t.hint })),
+        switchInput({ name: `push-${t.key}`, checked: chosen.has(t.key), label: t.label, onChange: async (event) => {
+          if (event.target.checked) chosen.add(t.key); else chosen.delete(t.key);
+          try {
+            await api('/api/admin/notifications', { method: 'POST', body: { action: 'categories', endpoint: mine.endpoint, categories: [...chosen] } });
+            toast('Préférences enregistrées.');
+          } catch (error) { toast(error.message, 'error'); load(); }
+        } })))));
+      const test = h('button', { type: 'button', class: 'secondary', text: 'Envoyer une notification d’essai' });
+      test.addEventListener('click', async () => {
+        test.disabled = true;
+        try { await api('/api/admin/notifications', { method: 'POST', body: { action: 'test', endpoint: mine.endpoint } }); toast('Notification d’essai envoyée.'); }
+        catch (error) { toast(error.message, 'error'); load(); }
+        finally { test.disabled = false; }
+      });
+      const off = h('button', { type: 'button', class: 'danger', text: 'Désactiver sur cet appareil' });
+      off.addEventListener('click', async () => {
+        off.disabled = true;
+        try {
+          await api('/api/admin/notifications', { method: 'POST', body: { action: 'unsubscribe', endpoint: mine.endpoint } });
+          await sub.unsubscribe().catch(() => {});
+          toast('Notifications désactivées sur cet appareil.');
+          load();
+        } catch (error) { toast(error.message, 'error'); off.disabled = false; }
+      });
+      parts.push(h('div', { class: 'button-row' }, test, off));
+    }
+
+    const others = info.devices.filter((d) => !sub || d.endpoint !== sub.endpoint);
+    if (others.length) {
+      parts.push(h('h3', { class: 'push-subtitle', text: 'Vos autres appareils' }),
+        h('ul', { class: 'settings-list' }, others.map((d) => h('li', {},
+          h('span', {}, h('strong', { text: d.device_label || 'Appareil' }), h('span', { class: 'fine push-hint', text: `Activé le ${formatDate(d.created_at)}${d.last_sent_at ? ` · dernière notification ${formatDate(d.last_sent_at)}` : ''}` })),
+          h('button', { type: 'button', class: 'secondary', text: 'Retirer', onclick: async () => {
+            if (!await ask(`Ne plus envoyer de notifications à « ${d.device_label || 'cet appareil'} » ?`, 'Retirer')) return;
+            try { await api('/api/admin/notifications', { method: 'POST', body: { action: 'unsubscribe', endpoint: d.endpoint } }); toast('Appareil retiré.'); load(); }
+            catch (error) { toast(error.message, 'error'); }
+          } })))));
+    }
+    body.replaceChildren(...parts);
+  }
+  load();
+  return card;
+}

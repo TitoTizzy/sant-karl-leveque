@@ -56,7 +56,14 @@ export default async function handler(req, res) {
     const message = before.enabled === next.enabled
       ? 'Message du mode maintenance modifié.'
       : (next.enabled ? 'Mode maintenance activé : le bandeau est affiché sur le site public.' : 'Mode maintenance retiré du site public.');
-    await logStaffAction(supabase, identity.user, { categorie: 'systeme', niveau: next.enabled ? 'attention' : 'info', message });
+    await logStaffAction(supabase, identity.user, {
+      categorie: 'systeme', niveau: next.enabled ? 'attention' : 'info', message,
+      notify: before.enabled === next.enabled ? null : {
+        topic: 'maintenance', title: next.enabled ? 'Mode maintenance activé' : 'Mode maintenance retiré',
+        body: next.enabled ? 'Le bandeau de maintenance est affiché sur le site public.' : 'Le site public n’affiche plus de bandeau.',
+        link: 'parametres', excludeUserId: identity.user.id,
+      },
+    });
     return json(res, 200, { ok: true, ...(await snapshot(supabase)) });
   } catch (error) {
     return handleError(res, error, 'Paramètres momentanément indisponibles.');

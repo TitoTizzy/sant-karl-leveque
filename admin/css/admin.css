@@ -483,3 +483,9 @@ details.card summary { margin: 0; }
 @container (min-width: 560px) {
   .editor-side .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ===== Notifications (Mon compte) ===== */
+.push-topics li { align-items: center; }
+.push-topics li > span:first-child, .settings-list li > span:first-child { display: grid; gap: 0.15rem; min-width: 0; }
+.push-hint { display: block; }
+.push-subtitle { margin: 1.25rem 0 0.5rem; font-size: 0.95rem; }

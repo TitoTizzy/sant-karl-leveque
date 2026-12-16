@@ -41,6 +41,7 @@ export async function healthReport(supabase, env = process.env, now = Date.now()
         probe('profiles', 'must_change_password', 'accès du back office (phase 2)'),
         probe('content_items', 'category', 'contenus (phase 3)'),
         probe('site_settings', 'setting_key', 'paramètres du site'),
+        probe('push_subscriptions', 'endpoint', 'notifications (phase 7b)'),
       ]);
       return manquantes.length
         ? { etat: 'erreur', explication: `Il manque des mises à jour de la base : ${manquantes.join(', ')}. Les fonctions concernées ne marchent pas : la migration correspondante doit être appliquée.` }

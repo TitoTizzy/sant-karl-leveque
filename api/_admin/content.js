@@ -248,10 +248,24 @@ async function save(supabase, identity, type, config, body) {
     message: `${id ? 'a modifié' : 'a créé'} « ${plainText(title, 120)} » (${config.label}${fields.status ? `, ${({ draft: 'brouillon', published: 'publié', archived: 'archivé' })[fields.status]}` : ''}).`,
     acteur: identity.profile.full_name || identity.profile.email,
     acteurId: identity.user.id,
+    notify: fields.status === 'published' && previous?.status !== 'published'
+      ? contentNotice(type, config, identity, type === 'events' ? 'publié' : 'publiée', title, savedId) : null,
   });
 
   const [fresh] = await list(supabase, type, config, savedId);
   return fresh;
+}
+
+// Notifications « Contenus » : actualités, publications et événements publiés ou supprimés.
+const NOTIFIED = { news: ['actualites', 'Actualité'], publications: ['publications', 'Publication'], events: ['evenements', 'Événement'] };
+function contentNotice(type, config, identity, verb, title, id) {
+  const target = NOTIFIED[type];
+  if (!target) return null;
+  return {
+    topic: 'contenus', permission: config.permission, excludeUserId: identity.user.id,
+    title: `${target[1]} ${verb}`, body: `${identity.profile.full_name || identity.profile.email} : « ${plainText(title, 100)} ».`,
+    link: id ? `${target[0]}/${id}` : target[0],
+  };
 }
 
 async function remove(supabase, identity, type, config, body) {
@@ -268,6 +282,7 @@ async function remove(supabase, identity, type, config, body) {
     categorie: type === 'publications' ? 'publications' : 'contenus', niveau: 'attention',
     message: `a supprimé « ${plainText(title, 120)} » (${config.label} ; une copie reste dans l’historique des versions).`,
     acteur: identity.profile.full_name || identity.profile.email, acteurId: identity.user.id,
+    notify: contentNotice(type, config, identity, type === 'events' ? 'supprimé' : 'supprimée', title, null),
   });
 }
 
