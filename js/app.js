@@ -1,6 +1,6 @@
-import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261215-mesure-v22";
-import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261215-mesure-v22";
-import { initConsent, renderConsentTexts } from "./analytics.js?v=20261215-mesure-v22";
+import * as pdfjsEngine from "../assets/vendor/pdfjs/pdf.min.mjs?v=20261216-contenus-v23";
+import { PageFlip } from "../assets/vendor/page-flip/page-flip.module.js?v=20261216-contenus-v23";
+import { initConsent, renderConsentTexts } from "./analytics.js?v=20261216-contenus-v23";
 
 const appUrl = new URL(import.meta.url);
 const assetVersion = appUrl.searchParams.get("v") || "dev";
@@ -279,6 +279,16 @@ function setLanguage(lang) {
   document.querySelectorAll("[data-i18n]").forEach((node) => {
     const value = t(node.dataset.i18n);
     if (value !== undefined) node.textContent = value;
+  });
+  // Mots clés en gras dans un texte traduit (le texte reste du texte, jamais du HTML)
+  document.querySelectorAll("[data-i18n][data-i18n-emph]").forEach((node) => {
+    const phrase = t(node.dataset.i18nEmph);
+    const text = node.textContent;
+    const at = phrase ? text.indexOf(phrase) : -1;
+    if (at < 0) return;
+    const strong = document.createElement("strong");
+    strong.textContent = phrase;
+    node.replaceChildren(text.slice(0, at), strong, text.slice(at + phrase.length));
   });
   // Réseaux de l'héritage : sigle en gras, description en texte normal (texte venant des traductions, jamais de HTML)
   document.querySelectorAll(".legacy-network-list li[data-i18n]").forEach((item) => {
