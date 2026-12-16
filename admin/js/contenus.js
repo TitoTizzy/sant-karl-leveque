@@ -579,10 +579,9 @@ export async function viewEditor(container, ctx, screenId, id) {
   container.append(...[
     h('div', { class: 'editor-head' }, back),
     h('header', { class: 'page-head' }, h('span', { class: 'eyebrow', text: screen.title }), heading, stamp),
-    textCard,
-    documentCard,
-    general,
-    slugField,
+    h('div', { class: 'editor-layout' },
+      h('div', { class: 'editor-main' }, textCard),
+      h('div', { class: 'editor-side' }, [documentCard, general, slugField].filter(Boolean))),
     h('div', { class: 'sticky-actions' }, error, h('div', { class: 'button-row', style: 'margin:0' }, save, remove)),
   ].filter(Boolean));
 }

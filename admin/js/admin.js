@@ -340,9 +340,9 @@ function routeAllowed(route) {
 }
 
 let contentModule = null;
-const loadContent = () => (contentModule ||= import('./contenus.js?v=8'));
+const loadContent = () => (contentModule ||= import('./contenus.js?v=9'));
 let pilotageModule = null;
-const loadPilotage = () => (pilotageModule ||= import('./pilotage.js?v=8'));
+const loadPilotage = () => (pilotageModule ||= import('./pilotage.js?v=9'));
 
 /** Outils partagés avec les modules chargés à la demande. */
 const ctx = {
@@ -677,6 +677,8 @@ async function viewUsers(container) {
   window.removeEventListener('resize', viewUsers.onResize || (() => {}));
   viewUsers.onResize = () => { if (!listCard.isConnected) return; listCard.hidden = isNarrow() && Boolean(selectedId); if (!selectedId) renderEmpty(); };
   window.addEventListener('resize', viewUsers.onResize);
+  // Sur grand écran, le panneau de droite n'est jamais vide : on ouvre d'abord son propre compte.
+  if (!selectedId && !isNarrow() && data.people.some((p) => p.id === data.me)) selectedId = data.me;
   renderList();
   if (selectedId) await renderDetail(selectedId); else renderEmpty();
 }
