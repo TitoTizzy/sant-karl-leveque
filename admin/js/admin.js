@@ -340,9 +340,9 @@ function routeAllowed(route) {
 }
 
 let contentModule = null;
-const loadContent = () => (contentModule ||= import('./contenus.js?v=7'));
+const loadContent = () => (contentModule ||= import('./contenus.js?v=8'));
 let pilotageModule = null;
-const loadPilotage = () => (pilotageModule ||= import('./pilotage.js?v=7'));
+const loadPilotage = () => (pilotageModule ||= import('./pilotage.js?v=8'));
 
 /** Outils partagés avec les modules chargés à la demande. */
 const ctx = {

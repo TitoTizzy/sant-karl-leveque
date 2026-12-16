@@ -91,8 +91,10 @@ export async function viewDashboard(container, ctx) {
       foot: cartes.equipe.total > cartes.equipe.published ? `${plural(cartes.equipe.total - cartes.equipe.published, 'fiche')} non publiée${cartes.equipe.total - cartes.equipe.published > 1 ? 's' : ''}.` : null,
     }));
   }
-  if (cards.length) container.append(h('div', { class: 'dash-grid' }, cards));
-  else container.append(h('p', { class: 'notice', text: 'Aucun module de contenu ne vous est encore attribué. Un administrateur peut vous en accorder.' }));
+  const layout = h('div', { class: 'dash-layout' });
+  if (cards.length) layout.append(h('div', { class: 'dash-grid' }, cards));
+  else layout.append(h('p', { class: 'notice', text: 'Aucun module de contenu ne vous est encore attribué. Un administrateur peut vous en accorder.' }));
+  container.append(layout);
 
   const activity = h('section', { class: 'card' }, h('h2', { text: 'Activité récente' }));
   if (!data.activite.length) activity.append(h('p', { class: 'muted', text: 'Aucune activité enregistrée pour le moment.' }));
@@ -105,7 +107,7 @@ export async function viewDashboard(container, ctx) {
       h('p', { text: entry.message }),
       entry.acteur ? h('p', { class: 'fine', text: `Par ${entry.acteur}` }) : null))));
   }
-  container.append(activity);
+  layout.append(activity);
 }
 
 // ----------------------------------------------------------------------------
@@ -230,7 +232,7 @@ export async function viewSettings(container, ctx) {
   const slot = h('div');
   const mount = (next) => slot.replaceChildren(maintenanceCard(ctx, next, mount));
   mount(settings);
-  container.append(slot, paymentsCard(h, settings), healthCard(ctx));
+  container.append(h('div', { class: 'settings-layout' }, slot, paymentsCard(h, settings), healthCard(ctx)));
 }
 
 // ----------------------------------------------------------------------------
@@ -348,6 +350,7 @@ export async function viewStats(container, ctx) {
         h('span', { class: 'kpi-label', text: k.label }),
         h('strong', { text: formatKpi(k.value, k.format) }),
         h('div', { class: 'kpi-foot' }, variation(h, k), k.hint ? h('span', { class: 'fine', text: k.hint }) : null)))),
+      h('div', { class: 'ga-main' },
       h('section', { class: 'card' }, h('h2', { text: `Évolution · ${d.libelle}` }), lineChart(h, d.serie)),
       h('section', { class: 'card ga-pages' },
         h('h2', { text: 'Pages les plus vues' }),
@@ -358,7 +361,7 @@ export async function viewStats(container, ctx) {
             h('td', { class: 'num', text: nf.format(p.vues) }),
             h('td', { class: 'num', text: nf.format(p.visiteurs) }),
             h('td', { class: 'num', text: formatKpi(p.temps_moyen, 'duree') }))))))
-          : h('p', { class: 'muted', text: 'Pas encore de données pour cette période.' })),
+          : h('p', { class: 'muted', text: 'Pas encore de données pour cette période.' }))),
       h('div', { class: 'ga-lists' },
         barList(h, 'D’où viennent les visiteurs', d.canaux),
         barList(h, 'Pays', d.pays),
