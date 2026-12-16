@@ -182,8 +182,6 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .sidebar-user { font-size: 0.85rem; color: #b9d7ee; margin: 0; overflow-wrap: anywhere; }
 
 .content { padding: clamp(1rem, 3vw, 2rem); min-width: 0; max-width: 1720px; outline: none; }
-/* Les formulaires d'édition gardent une largeur de lecture confortable */
-.content:has(.editor-head) { max-width: 1180px; }
 /* Le focus programmatique sur la zone de contenu (changement de module) ne doit pas dessiner de cadre. */
 .content:focus, .content:focus-visible { box-shadow: none; }
 
@@ -362,7 +360,7 @@ details.card summary { margin: 0; }
 .pdf-badge { display: inline-grid; place-items: center; min-width: 40px; height: 28px; padding: 0 0.4rem; border-radius: 5px; background: var(--red-700); color: #fff; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; }
 
 .media-grid { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); margin-top: 0.75rem; max-height: 50vh; overflow-y: auto; }
-.media-grid.large { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); max-height: none; }
+.media-grid.large { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); max-height: none; }
 .media-tile { display: grid; gap: 0.3rem; text-align: left; padding: 0.4rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; color: var(--ink); }
 .media-tile:hover, .media-tile.selected { border-color: var(--navy-900); }
 .media-tile img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 5px; background: var(--bg); }
@@ -471,4 +469,17 @@ details.card summary { margin: 0; }
   .settings-layout > :nth-child(2) { grid-area: payments; }
   .settings-layout > :nth-child(3) { grid-area: health; }
   .settings-layout .maintenance-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ===== Éditeur de contenu : textes à gauche, réglages à droite sur grand écran ===== */
+.editor-layout { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.editor-layout .card { margin: 0; }
+.editor-main, .editor-side { display: grid; gap: 1rem; min-width: 0; }
+.editor-side { container-type: inline-size; }
+@media (min-width: 1360px) {
+  .editor-layout { grid-template-columns: minmax(0, 3fr) minmax(360px, 2fr); }
+  .editor-side .field-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container (min-width: 560px) {
+  .editor-side .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
