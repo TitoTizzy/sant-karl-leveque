@@ -53,7 +53,7 @@ export default async function handler(req, res) {
       const { data: valid, error } = await supabase.rpc('skl_verify_pin', { target_user_id: user.id, candidate_pin: pin });
       if (error) throw error;
       if (!valid) {
-        await logActivity(supabase, { categorie: 'securite', niveau: 'attention', message: 'PIN incorrect saisi au back office.', acteur: actor, acteurId: user.id });
+        await logActivity(supabase, { categorie: 'securite', niveau: 'attention', message: 'PIN incorrect saisi au back office.', acteur: actor, acteurId: user.id, notify: { topic: 'securite', throttle: 'securite_refus', title: 'PIN incorrect', body: `${actor || 'Un compte'} : PIN incorrect saisi au back office.`, link: 'accueil' } });
         return json(res, 401, { error: 'PIN incorrect.' });
       }
       res.setHeader('Set-Cookie', createPinCookie(req, user.id));

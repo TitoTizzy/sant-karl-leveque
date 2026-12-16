@@ -36,6 +36,7 @@ export default async function handler(req, res) {
       await logActivity(service, {
         categorie: 'securite', niveau: 'attention',
         message: `Connexion refusée au back office pour « ${shown} » (courriel ou mot de passe incorrect).`,
+        notify: { topic: 'securite', throttle: 'securite_refus', title: 'Connexion refusée', link: 'accueil' },
       });
       return json(res, 401, { error: REFUSED });
     }
@@ -48,6 +49,7 @@ export default async function handler(req, res) {
         categorie: 'securite', niveau: 'attention',
         message: `Connexion refusée pour « ${shown} » : compte suspendu ou sans accès au back office.`,
         acteurId: data.user.id,
+        notify: { topic: 'securite', throttle: 'securite_refus', title: 'Connexion refusée', link: 'accueil' },
       });
       return json(res, 403, { error: 'Ce compte est suspendu ou n’a pas accès au back office.' });
     }

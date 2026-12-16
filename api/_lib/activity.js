@@ -14,7 +14,8 @@ export const CATEGORIES = {
 
 const clip = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
-/** @param {object} entry { categorie, message, niveau?, acteur?, acteurId?, details?, ref? } */
+/** @param {object} entry { categorie, message, niveau?, acteur?, acteurId?, details?, ref?, notify? }
+ *  notify : notification push aux administrateurs concernés (voir _lib/push.js). */
 export async function logActivity(supabase, entry) {
   try {
     const categorie = Object.hasOwn(CATEGORIES, entry?.categorie) ? entry.categorie : 'systeme';
@@ -34,6 +35,14 @@ export async function logActivity(supabase, entry) {
     if (error && error.code !== '23505') console.error('[journal]', error.message);
   } catch (error) {
     console.error('[journal]', error?.message || error);
+  }
+  if (entry?.notify) {
+    try {
+      const { notifyStaff } = await import('./push.js');
+      await notifyStaff({ body: entry.notify.body || (entry.acteur ? `${entry.acteur} ${entry.message}` : entry.message), ...entry.notify }, supabase ? { supabase } : undefined);
+    } catch (error) {
+      console.error('[push]', error?.message || error);
+    }
   }
 }
 

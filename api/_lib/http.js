@@ -40,6 +40,7 @@ export async function handleError(res, error, fallback = 'Erreur interne du serv
       await logActivity(null, {
         categorie: 'systeme', niveau: 'erreur',
         message: `Incident : « ${fallback.replace(/\.$/, '')} » — ${plainCause(error)}.`,
+        notify: { topic: 'incidents', throttle: 'incidents', title: 'Incident technique', body: fallback, link: 'parametres' },
       });
     } catch { /* journal indisponible */ }
   }

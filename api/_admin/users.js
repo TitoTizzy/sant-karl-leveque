@@ -169,6 +169,7 @@ export default async function handler(req, res) {
         categorie: 'equipe', niveau: 'attention',
         message: `a créé le compte de ${fullName} (${email}) avec ${permissions.length} permission(s).`,
         acteur: actorName, acteurId: identity.user.id,
+        notify: { topic: 'securite', title: 'Accès au back office', link: 'utilisateurs', excludeUserId: identity.user.id },
       });
       return json(res, 201, { ok: true, id: newId, temporary_password: password });
     }
@@ -212,6 +213,7 @@ export default async function handler(req, res) {
         categorie: 'equipe', niveau: 'attention',
         message: `a modifié les accès de ${targetName} : ${parts.join(', ')}.`,
         acteur: actorName, acteurId: identity.user.id,
+        notify: { topic: 'securite', title: 'Accès au back office', link: 'utilisateurs', excludeUserId: identity.user.id },
       });
       return json(res, 200, { ok: true, saved: true });
     }
@@ -226,6 +228,7 @@ export default async function handler(req, res) {
       await logActivity(supabase, {
         categorie: 'securite', niveau: 'attention', message: `a réinitialisé le PIN de ${targetName}.`,
         acteur: actorName, acteurId: identity.user.id,
+        notify: { topic: 'securite', title: 'Accès au back office', link: 'utilisateurs', excludeUserId: identity.user.id },
       });
       return json(res, 200, { ok: true });
     }
@@ -243,6 +246,7 @@ export default async function handler(req, res) {
       await logActivity(supabase, {
         categorie: 'securite', niveau: 'attention', message: `a attribué un mot de passe temporaire à ${targetName}.`,
         acteur: actorName, acteurId: identity.user.id,
+        notify: { topic: 'securite', title: 'Accès au back office', link: 'utilisateurs', excludeUserId: identity.user.id },
       });
       return json(res, 200, { ok: true, temporary_password: password });
     }

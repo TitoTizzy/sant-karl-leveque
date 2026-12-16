@@ -8,6 +8,7 @@ import dashboardHandler from './_admin/dashboard.js';
 import settingsHandler from './_admin/settings.js';
 import maintenanceHandler from './_admin/maintenance.js';
 import audienceHandler from './_admin/audience.js';
+import notificationsHandler from './_admin/notifications.js';
 import { json } from './_lib/http.js';
 
 const ROUTES = {
@@ -19,6 +20,7 @@ const ROUTES = {
   settings: settingsHandler,
   maintenance: maintenanceHandler,
   audience: audienceHandler,
+  notifications: notificationsHandler,
 };
 
 export default async function handler(req, res) {

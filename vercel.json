@@ -16,7 +16,7 @@
       "destination": "/api/auth?action=:action"
     },
     {
-      "source": "/api/admin/:action(users|content|media|translate|dashboard|settings|maintenance|audience)",
+      "source": "/api/admin/:action(users|content|media|translate|dashboard|settings|maintenance|audience|notifications)",
       "destination": "/api/admin?action=:action"
     },
     {

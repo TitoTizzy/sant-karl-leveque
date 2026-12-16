@@ -46,6 +46,8 @@ const requiredFiles = [
   "api/_lib/site-settings.js",
   "api/_lib/ga.js",
   "api/_admin/audience.js",
+  "api/_admin/notifications.js",
+  "api/_lib/push.js",
   "scripts/import-content.mjs",
   "supabase/migrations/202612120001_contenus.sql",
   "supabase/seeds/import-contenus.sql",

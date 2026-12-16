@@ -340,9 +340,9 @@ function routeAllowed(route) {
 }
 
 let contentModule = null;
-const loadContent = () => (contentModule ||= import('./contenus.js?v=9'));
+const loadContent = () => (contentModule ||= import('./contenus.js?v=10'));
 let pilotageModule = null;
-const loadPilotage = () => (pilotageModule ||= import('./pilotage.js?v=9'));
+const loadPilotage = () => (pilotageModule ||= import('./pilotage.js?v=10'));
 
 /** Outils partagés avec les modules chargés à la demande. */
 const ctx = {
@@ -831,6 +831,9 @@ function viewAccount(container) {
       h('dt', { text: 'Rôle' }), h('dd', { text: user.is_superadmin ? 'Super admin' : 'Équipe' }))),
     h('div', { class: 'grid-2' }, h('section', { class: 'card' }, passwordForm), h('section', { class: 'card' }, pinForm)),
   );
+  const slot = h('div');
+  container.append(slot);
+  loadPilotage().then((pilotage) => { if (slot.isConnected) slot.replaceWith(pilotage.notificationsCard(ctx)); }).catch(() => {});
 }
 
 // ----------------------------------------------------------------------------
