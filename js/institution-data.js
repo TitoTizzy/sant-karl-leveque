@@ -26,7 +26,7 @@ export const people = [
   {
     initials: "GM",
     name: "Rév. Père Gardy Maisonneuve",
-    role: { fr: "Directeur Exécutif", ht: "Direktè Egzekitif", en: "Executive Director" },
+    role: { fr: "Directeur exécutif", ht: "Direktè Egzekitif", en: "Executive Director" },
     image: "assets/gardy-maisonneuve.webp",
     bio: {
       fr: "Formé à l’Université Pontificale Salésienne en Italie, le Rév. Père Gardy Maisonneuve est spécialiste des droits humains, de l’éthique et de la morale. Professeur de morale médicale et de déontologie, il a également enseigné la philosophie, la méthodologie et la catéchèse. Son parcours réunit enseignement, engagement social et responsabilités institutionnelles dans les secteurs de l’éducation, de la santé et de la société civile.",
@@ -39,7 +39,7 @@ export const people = [
     name: "Sébastien Estinvil",
     role: { fr: "Secrétaire Général", ht: "Sekretè Jeneral", en: "Secretary General" },
     bio: {
-      fr: "Juriste diplômé de la Faculté de Droit et des Sciences Économiques de l’Université d’État d’Haïti, Sébastien Estinvil travaille également dans les relations publiques. Secrétaire Général de SKL depuis 2020 et Conseiller spécial du Directeur Exécutif, il contribue à la gestion administrative, à l’élaboration de projets, aux relations avec les partenaires et à l’orientation stratégique de l’institution.",
+      fr: "Juriste diplômé de la Faculté de Droit et des Sciences Économiques de l’Université d’État d’Haïti, Sébastien Estinvil travaille également dans les relations publiques. Secrétaire Général de SKL depuis 2020 et Conseiller spécial du Directeur exécutif, il contribue à la gestion administrative, à l’élaboration de projets, aux relations avec les partenaires et à l’orientation stratégique de l’institution.",
       ht: "Sébastien Estinvil se yon jiris ki diplome nan Fakilte Dwa ak Syans Ekonomik Inivèsite Leta Ayiti. Li travay tou nan relasyon piblik. Depi 2020, li se Sekretè Jeneral SKL ak Konseye espesyal Direktè Egzekitif la. Li patisipe nan jesyon administratif, preparasyon pwojè, relasyon ak patnè yo ak oryantasyon estratejik enstitisyon an.",
       en: "A legal professional trained at the Faculty of Law and Economics of the State University of Haiti, Sébastien Estinvil also works in public relations. SKL’s Secretary General since 2020 and Special Adviser to the Executive Director, he contributes to administration, project development, partner relations and the institution’s strategic direction."
     }
